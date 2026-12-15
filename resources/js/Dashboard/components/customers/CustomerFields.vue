@@ -11,21 +11,21 @@ defineProps({
     <div class="field-row">
         <div class="form-group">
             <label :for="`${idPrefix}-first-name`">Vorname</label>
-            <input :id="`${idPrefix}-first-name`" v-model="customer.first_name" type="text" autocomplete="off" />
+            <input :id="`${idPrefix}-first-name`" v-model="customer.first_name" type="text" maxlength="100" autocomplete="off" />
         </div>
         <div class="form-group">
             <label :for="`${idPrefix}-last-name`">Nachname</label>
-            <input :id="`${idPrefix}-last-name`" v-model="customer.last_name" type="text" autocomplete="off" />
+            <input :id="`${idPrefix}-last-name`" v-model="customer.last_name" type="text" maxlength="100" autocomplete="off" />
         </div>
     </div>
     <div class="field-row">
         <div class="form-group">
             <label :for="`${idPrefix}-phone`">Telefon</label>
-            <input :id="`${idPrefix}-phone`" v-model="customer.phone" type="tel" autocomplete="off" />
+            <input :id="`${idPrefix}-phone`" v-model="customer.phone" type="tel" maxlength="30" autocomplete="off" />
         </div>
         <div class="form-group">
             <label :for="`${idPrefix}-email`">E-Mail</label>
-            <input :id="`${idPrefix}-email`" v-model="customer.email" type="email" autocomplete="off" />
+            <input :id="`${idPrefix}-email`" v-model="customer.email" type="email" maxlength="255" autocomplete="off" />
         </div>
     </div>
     <p class="field-hint">E-Mail oder Telefon angeben. Mit E-Mail bekommt der Kunde Nachrichten per E-Mail.</p>
@@ -36,20 +36,6 @@ defineProps({
 </template>
 
 <style scoped>
-.field-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-}
-
-.field-row .form-group {
-    min-width: 0;
-}
-
-.field-row input {
-    width: 100%;
-}
-
 .field-hint {
     font-size: 16px;
     color: var(--muted);

@@ -15,10 +15,11 @@ use App\Http\Controllers\Api\V1\TicketItemController;
 use App\Http\Controllers\Api\V1\TicketNoteController;
 use App\Http\Controllers\Api\V1\TicketRestoreController;
 use App\Http\Controllers\Api\V1\TicketStatusController;
+use App\Http\Middleware\EnsurePasswordIsChanged;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('v1')->name('api.v1.')->middleware('auth:sanctum')->group(function () {
-    Route::get('me', MeController::class)->name('me');
+Route::prefix('v1')->name('api.v1.')->middleware(['auth:sanctum', EnsurePasswordIsChanged::class])->group(function () {
+    Route::get('me', MeController::class)->withoutMiddleware(EnsurePasswordIsChanged::class)->name('me');
     Route::get('mechanics', [MechanicController::class, 'index'])->name('mechanics.index');
 
     Route::apiResource('customers', CustomerController::class)->only(['index', 'store', 'update']);

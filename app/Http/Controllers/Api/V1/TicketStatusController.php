@@ -33,7 +33,7 @@ class TicketStatusController extends Controller
         $ticket->status = $newStatus;
         // No sub-status sent means the plain column, so an old sub-status never lingers.
         $ticket->custom_status_id = $request->input('custom_status_id');
-        $ticket->status_changed_by = $request->integer('changed_by');
+        $ticket->status_changed_by = $request->changedBy();
         $ticket->closed_at = $newStatus === TicketStatus::Abgeholt ? now() : null;
         $ticket->save();
 

@@ -1,11 +1,13 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
+import ErrorMessage from '../feedback/ErrorMessage.vue';
 import { fetchServices } from '../../api/serviceApi.js';
+import { useAction } from '../../composables/useAction.js';
 import { centsToInput, formatCents, formatServicePrice, inputToCents } from '../../utils/priceUtils.js';
 
 /**
  * Picks work from the price list, parts and custom labour. Used for the work agreed at drop-off
- * and for extra work; the parent renders it fresh each time its dialog opens.
+ * and for extra work; starts empty each time its dialog opens.
  */
 const props = defineProps({
     // Extra work also asks about safety and can credit a diagnosis.
@@ -13,23 +15,21 @@ const props = defineProps({
     allowCustomLabour: { type: Boolean, default: true },
 });
 
-// { items: payload for the server, isValid }
-const emit = defineEmits(['change']);
+// See emptyWork() in utils/forms.js.
+const work = defineModel({ type: Object, required: true });
 
 const services = ref([]);
 const searchTerm = ref('');
 const items = ref([]);
 const creditIds = ref([]);
-const loadError = ref('');
+const loading = useAction('services.load');
 let nextKey = 0;
 
-onMounted(async () => {
-    try {
+onMounted(() =>
+    loading.run(async () => {
         services.value = (await fetchServices()).filter((service) => service.active);
-    } catch (error) {
-        loadError.value = `Preisliste konnte nicht geladen werden: ${error.message}`;
-    }
-});
+    }),
+);
 
 const creditServices = computed(() => services.value.filter((service) => service.credited_on_repair));
 
@@ -128,11 +128,12 @@ function payloadFor(item) {
 
 watch(
     [items, creditIds],
-    () =>
-        emit('change', {
+    () => {
+        work.value = {
             items: isValid.value ? [...items.value.map(payloadFor), ...creditIds.value.map((id) => ({ type: 'credit', service_id: id }))] : [],
             isValid: isValid.value,
-        }),
+        };
+    },
     { deep: true },
 );
 </script>
@@ -213,7 +214,7 @@ watch(
             <slot />
         </div>
     </div>
-    <p v-if="loadError" class="error" role="alert">{{ loadError }}</p>
+    <ErrorMessage :message="loading.error" />
 </template>
 
 <style scoped>
@@ -369,22 +370,11 @@ watch(
     font-weight: 800;
 }
 
-.muted {
-    font-size: 18px;
-    color: var(--muted);
-}
-
 .warning {
     padding-left: 10px;
     border-left: 4px solid var(--orange);
     font-size: 20px;
     font-weight: 700;
-}
-
-.error {
-    font-size: 20px;
-    font-weight: 700;
-    color: var(--danger);
 }
 
 @media (max-width: 900px) {

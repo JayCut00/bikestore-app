@@ -1,49 +1,33 @@
 <script setup>
 import { ref, watch } from 'vue';
+import ErrorMessage from '../feedback/ErrorMessage.vue';
 import { fetchBikeHistory } from '../../api/customerApi.js';
-import { STATUS_LABELS } from '../../utils/ticketUtils.js';
+import { useAction } from '../../composables/useAction.js';
+import { STATUS_LABELS, formatDate } from '../../utils/ticketUtils.js';
 
 const props = defineProps({
     bikeId: { type: Number, required: true },
 });
 
 const tickets = ref([]);
-const isLoading = ref(true);
-const errorMessage = ref('');
+const loading = useAction('bike.history');
 
 watch(
     () => props.bikeId,
-    async (bikeId) => {
-        isLoading.value = true;
-        errorMessage.value = '';
-        try {
+    (bikeId) =>
+        loading.run(async () => {
             tickets.value = await fetchBikeHistory(bikeId);
-        } catch (error) {
-            errorMessage.value = error.message;
-        } finally {
-            isLoading.value = false;
-        }
-    },
+        }),
     { immediate: true },
 );
-
-function formatDate(isoDateTime) {
-    if (!isoDateTime) {
-        return '–';
-    }
-    const [date] = isoDateTime.split('T');
-    const [year, month, day] = date.split('-');
-
-    return `${day}.${month}.${year}`;
-}
 </script>
 
 <template>
     <section class="history">
         <h3>Reparaturhistorie</h3>
-        <p v-if="isLoading" class="history-hint">Wird geladen…</p>
-        <p v-else-if="errorMessage" class="history-hint error">{{ errorMessage }}</p>
-        <p v-else-if="tickets.length === 0" class="history-hint">Noch keine Reparaturen.</p>
+        <p v-if="loading.isBusy" class="muted">Wird geladen…</p>
+        <ErrorMessage v-else-if="loading.error" :message="loading.error" />
+        <p v-else-if="tickets.length === 0" class="muted">Noch keine Reparaturen.</p>
         <ol v-else class="history-list">
             <li v-for="ticket in tickets" :key="ticket.id" class="history-item">
                 <span class="history-number">{{ ticket.number }}</span>
@@ -103,14 +87,5 @@ h3 {
     grid-column: 1 / -1;
     font-size: 16px;
     color: var(--muted);
-}
-
-.history-hint {
-    font-size: 18px;
-    color: var(--muted);
-}
-
-.history-hint.error {
-    color: var(--danger);
 }
 </style>

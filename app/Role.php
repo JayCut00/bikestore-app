@@ -23,6 +23,14 @@ enum Role: string
         return [self::Owner, self::Mechanic, self::Apprentice];
     }
 
+    /**
+     * On a shared account people have to say who they are; with a personal login we know.
+     */
+    public function isShared(): bool
+    {
+        return $this === self::Workshop;
+    }
+
     public function canCreateTickets(): bool
     {
         return in_array($this, [self::Owner, self::Mechanic, self::Workshop], true);

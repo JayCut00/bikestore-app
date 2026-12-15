@@ -23,11 +23,11 @@ const hasMotor = computed(() => ['e-bike', 'cargo'].includes(bike.value.type) ||
     <div class="field-row">
         <div class="form-group">
             <label :for="`${idPrefix}-brand`">Marke</label>
-            <input :id="`${idPrefix}-brand`" v-model="bike.brand" type="text" placeholder="z. B. Cube" autocomplete="off" />
+            <input :id="`${idPrefix}-brand`" v-model="bike.brand" type="text" maxlength="100" placeholder="z. B. Cube" autocomplete="off" />
         </div>
         <div class="form-group">
             <label :for="`${idPrefix}-model`">Modell <span class="optional">(optional)</span></label>
-            <input :id="`${idPrefix}-model`" v-model="bike.model" type="text" autocomplete="off" />
+            <input :id="`${idPrefix}-model`" v-model="bike.model" type="text" maxlength="100" autocomplete="off" />
         </div>
     </div>
     <div class="field-row">
@@ -66,43 +66,29 @@ const hasMotor = computed(() => ['e-bike', 'cargo'].includes(bike.value.type) ||
         </div>
         <div class="form-group">
             <label :for="`${idPrefix}-frame-number`">Rahmennummer <span class="optional">(optional)</span></label>
-            <input :id="`${idPrefix}-frame-number`" v-model="bike.frame_number" type="text" autocomplete="off" />
+            <input :id="`${idPrefix}-frame-number`" v-model="bike.frame_number" type="text" maxlength="50" autocomplete="off" />
         </div>
         <div v-if="hasMotor" class="field-row">
             <div class="form-group">
                 <label :for="`${idPrefix}-motor`">Motorsystem</label>
-                <input :id="`${idPrefix}-motor`" v-model="bike.motor_system" type="text" :list="`${idPrefix}-motor-list`" autocomplete="off" />
+                <input :id="`${idPrefix}-motor`" v-model="bike.motor_system" type="text" maxlength="100" :list="`${idPrefix}-motor-list`" autocomplete="off" />
                 <datalist :id="`${idPrefix}-motor-list`">
                     <option v-for="motor in options.motor_systems" :key="motor" :value="motor"></option>
                 </datalist>
             </div>
             <div class="form-group">
                 <label :for="`${idPrefix}-battery`">Akku</label>
-                <input :id="`${idPrefix}-battery`" v-model="bike.battery_type" type="text" placeholder="z. B. Bosch PowerTube 625" autocomplete="off" />
+                <input :id="`${idPrefix}-battery`" v-model="bike.battery_type" type="text" maxlength="100" placeholder="z. B. Bosch PowerTube 625" autocomplete="off" />
             </div>
         </div>
         <div class="form-group">
             <label :for="`${idPrefix}-notes`">Werkstattnotizen</label>
-            <textarea :id="`${idPrefix}-notes`" v-model="bike.notes" rows="3"></textarea>
+            <textarea :id="`${idPrefix}-notes`" v-model="bike.notes" rows="3" maxlength="2000"></textarea>
         </div>
     </template>
 </template>
 
 <style scoped>
-.field-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-}
-
-.field-row .form-group {
-    min-width: 0;
-}
-
-.field-row input,
-.field-row select {
-    width: 100%;
-}
 
 .optional {
     font-size: 16px;

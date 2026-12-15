@@ -58,6 +58,19 @@ class CustomerApiTest extends TestCase
             ->assertJsonValidationErrors(['email', 'phone']);
     }
 
+    public function test_wrong_input_for_customer_and_first_bike_is_explained_in_german(): void
+    {
+        $this->postJson(route('api.v1.customers.store'), [
+            'first_name' => 'Jens',
+            'last_name' => 'Krüger',
+            'email' => 'kein@@mail',
+            'bike' => ['brand' => 'Gazelle', 'type' => 'city', 'color' => 'schwarz', 'frame_size' => 12],
+        ])->assertUnprocessable()->assertJsonValidationErrors([
+            'email' => 'Bitte eine gültige E-Mail-Adresse eingeben.',
+            'bike.frame_size' => 'Bitte eine Rahmengröße von 30 bis 70 cm eingeben',
+        ]);
+    }
+
     public function test_first_bike_needs_brand_type_and_colour(): void
     {
         $this->postJson(route('api.v1.customers.store'), [

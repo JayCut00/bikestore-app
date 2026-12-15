@@ -1,14 +1,20 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
+import AgreedWork from './AgreedWork.vue';
 import BikeEditModal from '../customers/BikeEditModal.vue';
 import CustomerEditModal from '../customers/CustomerEditModal.vue';
-import StatusIcon from './StatusIcon.vue';
-import AgreedWork from './AgreedWork.vue';
+import ErrorMessage from '../feedback/ErrorMessage.vue';
 import ExtraWork from './ExtraWork.vue';
+import MechanicSelect from './MechanicSelect.vue';
+import StatusIcon from './StatusIcon.vue';
 import TicketNotes from './TicketNotes.vue';
 import { fetchBikeOptions } from '../../api/customerApi.js';
 import { fetchTicket, updateTicket } from '../../api/ticketApi.js';
-import { STATUS_LABELS, formatDue, formatEta, formatTimestamp, isOverdue } from '../../utils/ticketUtils.js';
+import { useAction } from '../../composables/useAction.js';
+import { useBoard } from '../../composables/useBoard.js';
+import { useForm } from '../../composables/useForm.js';
+import { emptyTicketDetails } from '../../utils/forms.js';
+import { STATUS_LABELS, formatDue, formatEta, formatTimestamp, goToBoard, isOverdue } from '../../utils/ticketUtils.js';
 
 /**
  * The ticket page: details, editing, the bike with its repair history, and internal notes.
@@ -16,26 +22,20 @@ import { STATUS_LABELS, formatDue, formatEta, formatTimestamp, isOverdue } from 
  */
 const props = defineProps({
     ticketNumber: { type: String, required: true },
-    // Logged-in user: { id, name, can: { edit_tickets, change_status, add_notes } }
-    user: { type: Object, required: true },
-    mechanics: { type: Array, required: true },
-    isOnline: { type: Boolean, required: true },
-    now: { type: Number, required: true },
     // Increased by the board after a status change or undo, so the page reloads.
     refreshKey: { type: Number, default: 0 },
     // Straight after creating a ticket for a bike that is here: ask for the agreed work.
     askForWork: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['back', 'change-status', 'changed']);
+const { user, isOnline, now, askStatusChange, loadTickets } = useBoard();
 
 const ticket = ref(null);
-const isLoading = ref(true);
-const loadError = ref('');
-const form = ref(emptyForm());
-const isSaving = ref(false);
-const saveError = ref('');
-const savedMessage = ref('');
+const { form, isDirty, fill } = useForm(emptyTicketDetails);
+const loading = useAction('ticket.load');
+const saving = useAction('ticket.save');
+const openingBike = useAction('bike.options');
+const isSaved = ref(false);
 const bikeOptions = ref(null);
 const isEditingBike = ref(false);
 const isEditingCustomer = ref(false);
@@ -44,63 +44,52 @@ const isOutdated = ref(false);
 // Counts loads and saves; background answers from before the newest one are ignored.
 let latestChange = 0;
 
-function emptyForm() {
-    return { subject: '', description: '', due: '', mechanicId: null };
-}
-
-function formFromTicket(loadedTicket) {
-    return {
-        subject: loadedTicket.subject,
-        description: loadedTicket.description ?? '',
-        due: loadedTicket.due_at ?? '',
-        mechanicId: loadedTicket.mechanic?.id ?? null,
-    };
-}
-
+const canEdit = user.can.edit_tickets;
 const isWaitingForParts = computed(() => ticket.value?.status === 'teile');
-const canEdit = computed(() => props.user.can.edit_tickets);
-const isDirty = computed(() => ticket.value && JSON.stringify(form.value) !== JSON.stringify(formFromTicket(ticket.value)));
+const overdue = computed(() => ticket.value && isOverdue(ticket.value, now.value));
 const canSave = computed(
     () =>
-        canEdit.value &&
+        canEdit &&
         isDirty.value &&
-        !isSaving.value &&
-        props.isOnline &&
+        !saving.isBusy &&
+        isOnline.value &&
         form.value.subject.trim() !== '' &&
-        form.value.mechanicId !== null &&
-        (isWaitingForParts.value || form.value.due !== ''),
+        form.value.mechanic_id !== null &&
+        (isWaitingForParts.value || form.value.due_at !== ''),
 );
-const overdue = computed(() => ticket.value && isOverdue(ticket.value, props.now));
 
-async function loadTicket() {
+const detailsOf = (someTicket) => ({ ...someTicket, mechanic_id: someTicket.mechanic?.id });
+
+function showTicket(newTicket) {
+    ticket.value = newTicket;
+    fill(detailsOf(newTicket));
+    isOutdated.value = false;
+    loading.clear();
+}
+
+function loadTicket() {
     const thisLoad = ++latestChange;
-    isLoading.value = !ticket.value;
-    loadError.value = '';
-    try {
+
+    return loading.run(async () => {
         const loadedTicket = await fetchTicket(props.ticketNumber);
-        if (thisLoad !== latestChange) {
-            return;
+        if (thisLoad === latestChange) {
+            showTicket(loadedTicket);
         }
-        ticket.value = loadedTicket;
-        form.value = formFromTicket(loadedTicket);
-        isOutdated.value = false;
-    } catch (error) {
-        loadError.value = error.status === 404 ? `Ticket ${props.ticketNumber} gibt es nicht.` : error.message;
-    } finally {
-        isLoading.value = false;
-    }
+    });
 }
 
 watch(() => [props.ticketNumber, props.refreshKey], loadTicket, { immediate: true });
 
 /** The parts of a ticket that matter to someone who is editing it. */
-function editableState(someTicket) {
-    return JSON.stringify([formFromTicket(someTicket), someTicket.status, someTicket.custom_status?.id ?? null]);
+function editableState({ subject, description, due_at, mechanic, status, custom_status }) {
+    return JSON.stringify([subject, description, due_at, mechanic?.id, status, custom_status?.id]);
 }
+
+const isEditing = () => saving.isBusy || isEditingBike.value || isEditingCustomer.value;
 
 /** Picks up changes from other devices without ever overwriting unsaved input. */
 async function refreshInBackground() {
-    if (!ticket.value || isSaving.value || isEditingBike.value || isEditingCustomer.value) {
+    if (!ticket.value || isEditing()) {
         return;
     }
     const changeBefore = latestChange;
@@ -110,7 +99,7 @@ async function refreshInBackground() {
     } catch {
         return; // The board itself reports connection problems.
     }
-    if (changeBefore !== latestChange || isSaving.value || isEditingBike.value || isEditingCustomer.value) {
+    if (changeBefore !== latestChange || isEditing()) {
         return;
     }
     if (isDirty.value) {
@@ -119,57 +108,47 @@ async function refreshInBackground() {
         const { items, has_agreed_work, is_diagnosis, agreed_cents, current_cents, notes, approval_requests } = latest;
         ticket.value = { ...ticket.value, items, has_agreed_work, is_diagnosis, agreed_cents, current_cents, notes, approval_requests };
     } else {
-        ticket.value = latest;
-        form.value = formFromTicket(latest);
-        isOutdated.value = false;
+        showTicket(latest);
     }
 }
 
 // The board moves `now` forward on every refresh.
-watch(() => props.now, refreshInBackground);
+watch(now, refreshInBackground);
 
-async function save() {
+function save() {
     latestChange++;
-    isSaving.value = true;
-    saveError.value = '';
-    savedMessage.value = '';
-    try {
-        ticket.value = await updateTicket(ticket.value.id, {
-            subject: form.value.subject.trim(),
-            description: form.value.description.trim() || null,
-            mechanic_id: form.value.mechanicId,
-            ...(isWaitingForParts.value ? {} : { due_at: form.value.due }),
-        });
-        form.value = formFromTicket(ticket.value);
-        isOutdated.value = false;
-        savedMessage.value = 'Gespeichert.';
-    } catch (error) {
-        saveError.value = error.message;
-    } finally {
-        isSaving.value = false;
-    }
+    isSaved.value = false;
+    const { due_at, ...details } = form.value;
+
+    return saving.run(async () => {
+        showTicket(
+            await updateTicket(ticket.value.id, {
+                ...details,
+                subject: details.subject.trim(),
+                description: details.description.trim() || null,
+                ...(isWaitingForParts.value ? {} : { due_at }),
+            }),
+        );
+        isSaved.value = true;
+    });
 }
 
 /** Agreed or extra work changed, which can move the ticket; unsaved input in the form stays. */
 function onWorkUpdated(updatedTicket) {
     latestChange++;
-    const hasUnsavedInput = isDirty.value;
-    ticket.value = updatedTicket;
-    if (!hasUnsavedInput) {
-        form.value = formFromTicket(updatedTicket);
+    if (isDirty.value) {
+        ticket.value = updatedTicket;
+    } else {
+        showTicket(updatedTicket);
     }
-    emit('changed');
+    loadTickets();
 }
 
-async function openBikeDetails() {
-    saveError.value = '';
-    try {
+const openBikeDetails = () =>
+    openingBike.run(async () => {
         bikeOptions.value ??= await fetchBikeOptions();
         isEditingBike.value = true;
-    } catch (error) {
-        saveError.value = error.message;
-    }
-}
+    });
 
 function onBikeSaved(bike) {
     ticket.value = { ...ticket.value, bike };
@@ -179,14 +158,14 @@ function onBikeSaved(bike) {
 function onCustomerSaved(customer) {
     ticket.value = { ...ticket.value, customer };
     isEditingCustomer.value = false;
-    emit('changed');
+    loadTickets();
 }
 </script>
 
 <template>
     <div class="ticket-view board-page">
         <div class="view-head">
-            <button type="button" class="btn-back" @click="emit('back')">← Board</button>
+            <button type="button" class="btn-back" @click="goToBoard">← Board</button>
             <template v-if="ticket">
                 <h1 class="ticket-no">{{ ticket.number }}</h1>
                 <span class="status-badge" :class="`status-${ticket.status}`">{{ STATUS_LABELS[ticket.status] }}<template v-if="ticket.custom_status"> · {{ ticket.custom_status.label }}</template></span>
@@ -199,7 +178,7 @@ function onCustomerSaved(customer) {
                     type="button"
                     class="btn-status"
                     :disabled="!isOnline"
-                    @click="emit('change-status', ticket)"
+                    @click="askStatusChange(ticket)"
                 >
                     <StatusIcon /> Status ändern
                 </button>
@@ -211,8 +190,8 @@ function onCustomerSaved(customer) {
             <button type="button" class="btn-back" :disabled="!isOnline" @click="loadTicket">Neu laden</button>
         </div>
 
-        <p v-if="isLoading" class="view-message">Ticket wird geladen…</p>
-        <p v-else-if="loadError" class="view-message error" role="alert">{{ loadError }}</p>
+        <p v-if="loading.isBusy && !ticket" class="view-message">Ticket wird geladen…</p>
+        <ErrorMessage v-else-if="loading.error" :message="loading.error" />
 
         <div v-else-if="ticket" class="view-grid">
             <div class="view-column">
@@ -243,6 +222,7 @@ function onCustomerSaved(customer) {
                     <p v-if="ticket.bike.motor_system" class="muted">
                         {{ ticket.bike.motor_system }}<template v-if="ticket.bike.battery_type"> · {{ ticket.bike.battery_type }}</template>
                     </p>
+                    <ErrorMessage :message="openingBike.error" />
                 </section>
 
                 <!-- Ticket details -->
@@ -250,16 +230,16 @@ function onCustomerSaved(customer) {
                     <h2>Auftrag</h2>
                     <div class="form-group">
                         <label for="detail-subject">Aufgabe</label>
-                        <input id="detail-subject" v-model="form.subject" type="text" :disabled="!canEdit" />
+                        <input id="detail-subject" v-model="form.subject" type="text" maxlength="255" :disabled="!canEdit" />
                     </div>
                     <div class="form-group">
                         <label for="detail-description">Beschreibung</label>
-                        <textarea id="detail-description" v-model="form.description" rows="4" :disabled="!canEdit"></textarea>
+                        <textarea id="detail-description" v-model="form.description" rows="4" maxlength="2000" :disabled="!canEdit"></textarea>
                     </div>
                     <div class="field-row">
                         <div v-if="!isWaitingForParts" class="form-group">
                             <label for="detail-due">Fertig bis</label>
-                            <input id="detail-due" v-model="form.due" type="datetime-local" :disabled="!canEdit" />
+                            <input id="detail-due" v-model="form.due_at" type="datetime-local" :disabled="!canEdit" />
                         </div>
                         <div v-else class="form-group">
                             <span class="label">Fertig bis</span>
@@ -270,19 +250,15 @@ function onCustomerSaved(customer) {
                         </div>
                         <div class="form-group">
                             <label for="detail-mechanic">Mechaniker</label>
-                            <select id="detail-mechanic" v-model="form.mechanicId" :disabled="!canEdit">
-                                <option v-for="mechanic in mechanics" :key="mechanic.id" :value="mechanic.id">
-                                    {{ mechanic.name }}
-                                </option>
-                            </select>
+                            <MechanicSelect id="detail-mechanic" v-model="form.mechanic_id" placeholder="Mechaniker wählen…" :disabled="!canEdit" />
                         </div>
                     </div>
 
-                    <p v-if="saveError" class="error" role="alert">{{ saveError }}</p>
+                    <ErrorMessage :message="saving.error" />
                     <div v-if="canEdit" class="save-row">
-                        <span v-if="savedMessage && !isDirty" class="saved">{{ savedMessage }}</span>
+                        <span v-if="isSaved && !isDirty" class="saved">Gespeichert.</span>
                         <button type="button" class="btn-save" :disabled="!canSave" @click="save">
-                            {{ isSaving ? 'Speichert…' : 'Änderungen speichern' }}
+                            {{ saving.isBusy ? 'Speichert…' : 'Änderungen speichern' }}
                         </button>
                     </div>
 
@@ -298,26 +274,16 @@ function onCustomerSaved(customer) {
             </div>
 
             <div class="view-column">
-                <AgreedWork :key="ticket.id" :ticket="ticket" :user="user" :is-online="isOnline" :start-open="askForWork" @updated="onWorkUpdated" />
-                <ExtraWork :ticket="ticket" :user="user" :mechanics="mechanics" :is-online="isOnline" @updated="onWorkUpdated" />
-                <TicketNotes
-                    :ticket-id="ticket.id"
-                    :notes="ticket.notes"
-                    :can-add="user.can.add_notes"
-                    :is-online="isOnline"
-                />
+                <AgreedWork :key="ticket.id" :ticket="ticket" :start-open="askForWork" @updated="onWorkUpdated" />
+                <ExtraWork :ticket="ticket" @updated="onWorkUpdated" />
+                <TicketNotes :ticket-id="ticket.id" :notes="ticket.notes" />
             </div>
         </div>
 
-        <CustomerEditModal
-            :customer="isEditingCustomer ? ticket.customer : null"
-            :is-online="isOnline"
-            @close="isEditingCustomer = false"
-            @saved="onCustomerSaved"
-        />
+        <CustomerEditModal v-if="isEditingCustomer" :customer="ticket.customer" @close="isEditingCustomer = false" @saved="onCustomerSaved" />
         <BikeEditModal
-            v-if="bikeOptions"
-            :bike="isEditingBike ? ticket.bike : null"
+            v-if="isEditingBike"
+            :bike="ticket.bike"
             :options="bikeOptions"
             @close="isEditingBike = false"
             @saved="onBikeSaved"
@@ -436,14 +402,10 @@ function onCustomerSaved(customer) {
     font-weight: 800;
 }
 
-.muted,
 .label {
     font-size: 18px;
-    color: var(--muted);
-}
-
-.label {
     font-weight: 700;
+    color: var(--muted);
 }
 
 .bike-line {
@@ -466,16 +428,6 @@ function onCustomerSaved(customer) {
     margin-left: auto;
     padding: 8px 14px;
     font-size: 18px;
-}
-
-.field-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-}
-
-.field-row .form-group {
-    min-width: 0;
 }
 
 .form-group input:disabled,
@@ -505,12 +457,6 @@ function onCustomerSaved(customer) {
 
 .changed-by {
     font-size: 16px;
-}
-
-.error {
-    font-size: 18px;
-    font-weight: 700;
-    color: var(--danger);
 }
 
 .view-message {

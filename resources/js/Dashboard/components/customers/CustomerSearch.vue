@@ -1,6 +1,8 @@
 <script setup>
 import { onBeforeUnmount, ref, watch } from 'vue';
+import ErrorMessage from '../feedback/ErrorMessage.vue';
 import { searchCustomers } from '../../api/customerApi.js';
+import { useAction } from '../../composables/useAction.js';
 
 const emit = defineEmits(['select', 'create']);
 
@@ -8,9 +10,8 @@ const SEARCH_DELAY_MS = 250;
 
 const term = ref('');
 const results = ref([]);
-const isSearching = ref(false);
 const hasSearched = ref(false);
-const errorMessage = ref('');
+const searching = useAction('customer.search');
 let searchTimeout = null;
 
 // Search once typing pauses, so we don't hit the server on every key.
@@ -25,22 +26,15 @@ watch(term, (value) => {
     searchTimeout = setTimeout(() => runSearch(value.trim()), SEARCH_DELAY_MS);
 });
 
-async function runSearch(searchTerm) {
-    isSearching.value = true;
-    errorMessage.value = '';
-    try {
+const runSearch = (searchTerm) =>
+    searching.run(async () => {
         const found = await searchCustomers(searchTerm);
         // Ignore answers to an older search the user has already typed past.
         if (searchTerm === term.value.trim()) {
             results.value = found;
             hasSearched.value = true;
         }
-    } catch (error) {
-        errorMessage.value = error.message;
-    } finally {
-        isSearching.value = false;
-    }
-}
+    });
 
 function contactLine(customer) {
     return [customer.phone, customer.email].filter(Boolean).join(' · ');
@@ -62,8 +56,8 @@ onBeforeUnmount(() => clearTimeout(searchTimeout));
             />
         </div>
 
-        <p v-if="errorMessage" class="search-hint error">{{ errorMessage }}</p>
-        <p v-else-if="isSearching" class="search-hint">Suche…</p>
+        <ErrorMessage :message="searching.error" />
+        <p v-if="searching.isBusy" class="muted">Suche…</p>
 
         <ul v-if="results.length" class="results">
             <li v-for="customer in results" :key="customer.id">
@@ -74,7 +68,7 @@ onBeforeUnmount(() => clearTimeout(searchTimeout));
                 </button>
             </li>
         </ul>
-        <p v-else-if="hasSearched && !isSearching" class="search-hint">Kein Kunde gefunden.</p>
+        <p v-else-if="hasSearched && !searching.isBusy && !searching.error" class="muted">Kein Kunde gefunden.</p>
 
         <button type="button" class="btn-cancel new-customer" @click="emit('create', term.trim())">+ Neuer Kunde</button>
     </div>
@@ -122,16 +116,6 @@ onBeforeUnmount(() => clearTimeout(searchTimeout));
 .result-meta {
     font-size: 16px;
     color: var(--muted);
-}
-
-.search-hint {
-    font-size: 18px;
-    color: var(--muted);
-}
-
-.search-hint.error {
-    color: var(--danger);
-    font-weight: 700;
 }
 
 .new-customer {

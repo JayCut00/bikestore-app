@@ -41,6 +41,13 @@ export function partsEtaFromDays(days) {
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+/** "2026-12-14T15:30" -> "14.12.2026" */
+export function formatDate(isoDateTime) {
+    const date = new Date(isoDateTime);
+
+    return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}`;
+}
+
 /** "2026-12-14T15:30" -> "14.12.2026, 15:30" (for notes and "zuletzt bearbeitet"). */
 export function formatTimestamp(isoDateTime) {
     if (!isoDateTime) {
@@ -48,11 +55,16 @@ export function formatTimestamp(isoDateTime) {
     }
     const date = new Date(isoDateTime);
 
-    return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}, ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    return `${formatDate(isoDateTime)}, ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 /** The hash address of a ticket page, e.g. "#/tickets/2026-0004". */
 export const ticketPageHash = (ticketNumber) => `#/tickets/${ticketNumber}`;
+
+/** Leaves the open page; the board itself has no hash. */
+export function goToBoard() {
+    window.location.hash = '';
+}
 
 export function formatEta(iso) {
     const date = new Date(`${iso}T00:00`);

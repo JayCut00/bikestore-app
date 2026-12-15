@@ -10,7 +10,7 @@ class UserSeeder extends Seeder
 {
     /**
      * The Kettenblatt team plus the shared workshop-tablet account.
-     * Local password for everyone: "password".
+     * Local password for everyone: "password", to be changed at the first login.
      */
     public function run(): void
     {
@@ -24,7 +24,7 @@ class UserSeeder extends Seeder
         ];
 
         foreach ($staff as $member) {
-            User::factory()->create($member);
+            User::factory()->withInitialPassword()->create($member);
         }
     }
 }

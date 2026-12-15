@@ -76,7 +76,7 @@ class StoreCustomerRequest extends FormRequest
      */
     public function messages(): array
     {
-        return self::customerMessages();
+        return [...self::customerMessages(), ...StoreBikeRequest::bikeMessages('bike.')];
     }
 
     /**
@@ -87,6 +87,7 @@ class StoreCustomerRequest extends FormRequest
         return [
             'email.required_without' => 'Bitte E-Mail oder Telefonnummer angeben.',
             'phone.required_without' => 'Bitte E-Mail oder Telefonnummer angeben.',
+            'email.email' => 'Bitte eine gültige E-Mail-Adresse eingeben.',
             'email.unique' => 'Diese E-Mail-Adresse gehört schon zu einem Kunden.',
         ];
     }

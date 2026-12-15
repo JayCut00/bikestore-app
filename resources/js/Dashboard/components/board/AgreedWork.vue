@@ -1,49 +1,44 @@
 <script setup>
 import { ref } from 'vue';
 import AgreedWorkModal from '../modals/AgreedWorkModal.vue';
+import ErrorMessage from '../feedback/ErrorMessage.vue';
 import { adjustWork } from '../../api/ticketApi.js';
+import { useAction } from '../../composables/useAction.js';
+import { useBoard } from '../../composables/useBoard.js';
 import { centsToInput, formatCents, inputToCents } from '../../utils/priceUtils.js';
 
 /** Agreed work on the ticket page. Only the owner lowers prices or drops lines; the agreed price stays visible. */
 const props = defineProps({
     // Ticket page data, with items, has_agreed_work, agreed_cents and current_cents.
     ticket: { type: Object, required: true },
-    user: { type: Object, required: true },
-    isOnline: { type: Boolean, required: true },
     // Opens the dialog straight away, after a new ticket for a bike that is here.
     startOpen: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['updated']);
 
+const { user, isOnline } = useBoard();
+const saving = useAction('work.adjust');
 const isModalOpen = ref(props.startOpen && !props.ticket.has_agreed_work);
 const editedItemId = ref(null);
 const price = ref('');
-const isBusy = ref(false);
-const errorMessage = ref('');
 
 function startEditing(item) {
     editedItemId.value = item.id;
     price.value = centsToInput(item.price_cents);
-    errorMessage.value = '';
+    saving.clear();
 }
 
-async function adjust(item, priceCents, removed) {
+function adjust(item, priceCents, removed) {
     if (priceCents === null) {
-        errorMessage.value = 'Bitte einen gültigen Preis eingeben.';
+        saving.showHint('price');
 
         return;
     }
-    isBusy.value = true;
-    errorMessage.value = '';
-    try {
+    saving.run(async () => {
         emit('updated', await adjustWork(item.id, priceCents, removed));
         editedItemId.value = null;
-    } catch (error) {
-        errorMessage.value = error.message;
-    } finally {
-        isBusy.value = false;
-    }
+    });
 }
 
 function onAgreed(ticket) {
@@ -93,8 +88,8 @@ function onAgreed(ticket) {
                         <input :id="`item-price-${item.id}`" v-model="price" inputmode="decimal" />
                         <div class="buttons">
                             <button type="button" class="btn-cancel" @click="editedItemId = null">Abbrechen</button>
-                            <button v-if="!item.removed" type="button" class="btn-cancel" :disabled="isBusy || !isOnline" @click="adjust(item, item.price_cents, true)">Streichen</button>
-                            <button type="button" class="btn-save" :disabled="isBusy || !isOnline" @click="adjust(item, inputToCents(price), false)">Speichern</button>
+                            <button v-if="!item.removed" type="button" class="btn-cancel" :disabled="saving.isBusy || !isOnline" @click="adjust(item, item.price_cents, true)">Streichen</button>
+                            <button type="button" class="btn-save" :disabled="saving.isBusy || !isOnline" @click="adjust(item, inputToCents(price), false)">Speichern</button>
                         </div>
                     </div>
                 </li>
@@ -102,16 +97,9 @@ function onAgreed(ticket) {
             <p class="total"><span>Summe</span><span>{{ formatCents(ticket.current_cents) }}</span></p>
             <p v-if="ticket.current_cents !== ticket.agreed_cents" class="muted">Ursprünglich vereinbart: {{ formatCents(ticket.agreed_cents) }}</p>
         </template>
-        <p v-if="errorMessage" class="error" role="alert">{{ errorMessage }}</p>
+        <ErrorMessage :message="saving.error" />
 
-        <AgreedWorkModal
-            :open="isModalOpen"
-            :ticket-id="ticket.id"
-            :allow-custom-labour="user.can.adjust_agreed_work"
-            :is-online="isOnline"
-            @close="isModalOpen = false"
-            @agreed="onAgreed"
-        />
+        <AgreedWorkModal v-if="isModalOpen" :ticket-id="ticket.id" @close="isModalOpen = false" @saved="onAgreed" />
     </section>
 </template>
 
@@ -208,21 +196,10 @@ small {
     font-weight: 800;
 }
 
-.muted {
-    font-size: 18px;
-    color: var(--muted);
-}
-
 .reasons {
     padding-left: 10px;
     border-left: 4px solid var(--orange);
     font-size: 20px;
     font-weight: 700;
-}
-
-.error {
-    font-size: 20px;
-    font-weight: 700;
-    color: var(--danger);
 }
 </style>

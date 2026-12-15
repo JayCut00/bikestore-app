@@ -1,10 +1,11 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Portal;
 
 use App\ApprovalItemType;
 use App\ApprovalStatus;
-use App\Http\Requests\DecideApprovalRequest;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Portal\DecideApprovalRequest;
 use App\Models\ApprovalRequest;
 use App\Models\ApprovalRequestItem;
 use App\Models\Ticket;
@@ -25,7 +26,7 @@ class CustomerTicketController extends Controller
     public function show(Request $request, Ticket $ticket): Response
     {
         if ($ticket->isCustomerLinkExpired()) {
-            return $this->privatePage(response()->view('customer.expired', status: 410));
+            return $this->privatePage(response()->view('components.portal.expired', status: 410));
         }
 
         $ticket->load(['customer', 'bike', 'items', 'statusChanges']);
@@ -40,7 +41,7 @@ class CustomerTicketController extends Controller
         // Without an open question, "your approval is needed" would only confuse the customer.
         $status = $ticket->status === TicketStatus::Freigabe && ! $isAwaitingAnswer ? TicketStatus::InArbeit : $ticket->status;
 
-        return $this->privatePage(response()->view('customer.ticket', [
+        return $this->privatePage(response()->view('components.portal.ticket', [
             'ticket' => $ticket,
             'status' => $status,
             'subline' => $this->sublineFor($ticket, $status),

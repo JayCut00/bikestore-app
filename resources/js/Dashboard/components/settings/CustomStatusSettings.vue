@@ -1,46 +1,36 @@
 <script setup>
 import { computed, ref } from 'vue';
+import ErrorMessage from '../feedback/ErrorMessage.vue';
 import { createCustomStatus, deleteCustomStatus, updateCustomStatus } from '../../api/ticketApi.js';
-import { COLUMN_ORDER, STATUS_LABELS } from '../../utils/ticketUtils.js';
+import { useAction } from '../../composables/useAction.js';
+import { useBoard } from '../../composables/useBoard.js';
+import { COLUMN_ORDER, STATUS_LABELS, goToBoard } from '../../utils/ticketUtils.js';
 
-const props = defineProps({
-    // All sub-statuses, inactive ones included: [{ id, label, status, sort, active, tickets_count }].
-    customStatuses: { type: Array, required: true },
-    isOnline: { type: Boolean, required: true },
-});
-
-// `changed` asks the board to reload the list after every save.
-const emit = defineEmits(['back', 'changed']);
-
+// customStatuses: [{ id, label, status, sort, active, tickets_count }]
+const { customStatuses, isOnline, loadTickets } = useBoard();
+const saving = useAction('substatus.save');
 const newLabels = ref(Object.fromEntries(COLUMN_ORDER.map((status) => [status, ''])));
 const editingId = ref(null);
 const editLabel = ref('');
-const errorMessage = ref('');
-const isBusy = ref(false);
 
 const byColumn = computed(() =>
     Object.fromEntries(
         COLUMN_ORDER.map((status) => [
             status,
-            props.customStatuses.filter((customStatus) => customStatus.status === status).sort((a, b) => a.sort - b.sort || a.id - b.id),
+            customStatuses.value.filter((customStatus) => customStatus.status === status).sort((a, b) => a.sort - b.sort || a.id - b.id),
         ]),
     ),
 );
 
-async function run(action) {
-    if (!props.isOnline || isBusy.value) {
+/** The board reloads its list after every save. */
+function run(callback, action = 'substatus.save') {
+    if (!isOnline.value || saving.isBusy) {
         return;
     }
-    isBusy.value = true;
-    errorMessage.value = '';
-    try {
-        await action();
-        emit('changed');
-    } catch (error) {
-        errorMessage.value = error.message;
-    } finally {
-        isBusy.value = false;
-    }
+    saving.run(async () => {
+        await callback();
+        loadTickets();
+    }, action);
 }
 
 function payloadOf(customStatus, changes = {}) {
@@ -99,7 +89,7 @@ function moveInColumn(customStatus, direction) {
 
 function remove(customStatus) {
     if (window.confirm(`„${customStatus.label}“ löschen?`)) {
-        run(() => deleteCustomStatus(customStatus.id));
+        run(() => deleteCustomStatus(customStatus.id), 'substatus.delete');
     }
 }
 </script>
@@ -107,14 +97,14 @@ function remove(customStatus) {
 <template>
     <section class="settings board-page">
         <div class="settings-head">
-            <button class="btn-back" @click="emit('back')">← Board</button>
+            <button class="btn-back" @click="goToBoard">← Board</button>
             <h1>Unterstatus verwalten</h1>
         </div>
         <p class="hint">
             Unterstatus erscheinen innerhalb der festen Spalten, z. B. „Teile bestellt“ unter „Wartet auf Teile“.
             Ein Unterstatus, der noch von Tickets verwendet wird, kann nur deaktiviert werden.
         </p>
-        <p v-if="errorMessage" class="server-error" role="alert">{{ errorMessage }}</p>
+        <ErrorMessage class="save-error" :message="saving.error" />
 
         <div class="columns">
             <div v-for="status in COLUMN_ORDER" :key="status" class="panel">
@@ -124,30 +114,30 @@ function remove(customStatus) {
                     <li v-for="(customStatus, index) in byColumn[status]" :key="customStatus.id" :class="{ inactive: !customStatus.active }">
                         <template v-if="editingId === customStatus.id">
                             <input v-model="editLabel" maxlength="40" @keyup.enter="saveRename(customStatus)" />
-                            <button class="btn-small" :disabled="isBusy" @click="saveRename(customStatus)">OK</button>
+                            <button class="btn-small" :disabled="saving.isBusy" @click="saveRename(customStatus)">OK</button>
                             <button class="btn-small" @click="editingId = null">✕</button>
                         </template>
                         <template v-else>
                             <span class="label">{{ customStatus.label }}</span>
                             <span v-if="customStatus.tickets_count" class="count">{{ customStatus.tickets_count }} Tickets</span>
                             <div class="actions">
-                                <button class="btn-small" :disabled="index === 0 || isBusy" title="Nach oben" @click="moveInColumn(customStatus, -1)">↑</button>
-                                <button class="btn-small" :disabled="index === byColumn[status].length - 1 || isBusy" title="Nach unten" @click="moveInColumn(customStatus, 1)">↓</button>
-                                <button class="btn-small" :disabled="isBusy" @click="startRename(customStatus)">Umbenennen</button>
+                                <button class="btn-small" :disabled="index === 0 || saving.isBusy" title="Nach oben" @click="moveInColumn(customStatus, -1)">↑</button>
+                                <button class="btn-small" :disabled="index === byColumn[status].length - 1 || saving.isBusy" title="Nach unten" @click="moveInColumn(customStatus, 1)">↓</button>
+                                <button class="btn-small" :disabled="saving.isBusy" @click="startRename(customStatus)">Umbenennen</button>
                                 <select
                                     v-if="!customStatus.tickets_count"
                                     class="move-select"
                                     :value="status"
-                                    :disabled="isBusy"
+                                    :disabled="saving.isBusy"
                                     title="In andere Spalte verschieben"
                                     @change="moveToColumn(customStatus, $event.target.value)"
                                 >
                                     <option v-for="column in COLUMN_ORDER" :key="column" :value="column">{{ STATUS_LABELS[column] }}</option>
                                 </select>
-                                <button class="btn-small" :disabled="isBusy" @click="toggleActive(customStatus)">
+                                <button class="btn-small" :disabled="saving.isBusy" @click="toggleActive(customStatus)">
                                     {{ customStatus.active ? 'Deaktivieren' : 'Aktivieren' }}
                                 </button>
-                                <button v-if="!customStatus.tickets_count" class="btn-small danger" :disabled="isBusy" @click="remove(customStatus)">
+                                <button v-if="!customStatus.tickets_count" class="btn-small danger" :disabled="saving.isBusy" @click="remove(customStatus)">
                                     Löschen
                                 </button>
                             </div>
@@ -158,7 +148,7 @@ function remove(customStatus) {
 
                 <form class="add-row" @submit.prevent="add(status)">
                     <input v-model="newLabels[status]" maxlength="40" placeholder="Neuer Unterstatus" />
-                    <button class="btn-small" type="submit" :disabled="!newLabels[status].trim() || isBusy || !isOnline">+ Hinzufügen</button>
+                    <button class="btn-small" type="submit" :disabled="!newLabels[status].trim() || saving.isBusy || !isOnline">+ Hinzufügen</button>
                 </form>
             </div>
         </div>
@@ -215,10 +205,7 @@ function remove(customStatus) {
     color: #4a4a4a;
 }
 
-.server-error {
-    font-size: 18px;
-    font-weight: 700;
-    color: var(--danger);
+.save-error {
     margin-bottom: 12px;
 }
 

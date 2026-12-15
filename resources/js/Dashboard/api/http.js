@@ -1,4 +1,4 @@
-/** Error thrown for non-2xx responses; `errors` holds Laravel validation errors (422). */
+/** Error thrown when a request fails; status 0 means no answer. `errors` holds Laravel validation errors (422). */
 export class ApiError extends Error {
     constructor(message, status, errors = {}) {
         super(message);
@@ -12,7 +12,7 @@ const READ_TIMEOUT_MS = 8000;
 
 /** True when the server could not be reached or is down, as opposed to it rejecting the request. */
 export function isConnectionError(error) {
-    return !(error instanceof ApiError) || error.status >= 500;
+    return error instanceof ApiError && (error.status === 0 || error.status >= 500);
 }
 
 let handleSessionExpired = () => {};
@@ -28,9 +28,17 @@ function xsrfToken() {
     return match ? decodeURIComponent(match[1]) : null;
 }
 
+async function send(path, options = {}) {
+    try {
+        return await fetch(path, { credentials: 'same-origin', ...options });
+    } catch {
+        throw new ApiError('No answer from the server', 0);
+    }
+}
+
 /** Sets the XSRF-TOKEN cookie Laravel needs before logging in (Sanctum SPA auth). */
 export async function ensureCsrfCookie() {
-    await fetch('/sanctum/csrf-cookie', { credentials: 'same-origin' });
+    await send('/sanctum/csrf-cookie');
 }
 
 /** Sends a JSON request with the session cookie and CSRF token; returns the response's `data`. */
@@ -41,10 +49,9 @@ export async function request(method, path, body = undefined) {
         headers['X-XSRF-TOKEN'] = token;
     }
 
-    const response = await fetch(path, {
+    const response = await send(path, {
         method,
         headers,
-        credentials: 'same-origin',
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: method === 'GET' ? AbortSignal.timeout(READ_TIMEOUT_MS) : undefined,
     });

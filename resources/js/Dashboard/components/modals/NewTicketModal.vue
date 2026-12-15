@@ -1,97 +1,53 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
-import BaseModal from './BaseModal.vue';
+import { computed, onMounted, ref } from 'vue';
 import BikeEditModal from '../customers/BikeEditModal.vue';
 import BikeFields from '../customers/BikeFields.vue';
 import CustomerFields from '../customers/CustomerFields.vue';
 import CustomerSearch from '../customers/CustomerSearch.vue';
+import FormModal from './FormModal.vue';
+import MechanicSelect from '../board/MechanicSelect.vue';
 import { addBike, createCustomer, fetchBikeOptions } from '../../api/customerApi.js';
-import { isoDue } from '../../utils/ticketUtils.js';
+import { createTicket } from '../../api/ticketApi.js';
+import { useAction } from '../../composables/useAction.js';
+import { useBoard } from '../../composables/useBoard.js';
+import { useForm } from '../../composables/useForm.js';
+import { emptyBike, emptyCustomer, emptyTicket, isBikeComplete, isCustomerComplete } from '../../utils/forms.js';
 
-const props = defineProps({
-    open: { type: Boolean, required: true },
-    isOnline: { type: Boolean, required: true },
-    // Staff who can be assigned as mechanic: [{ id, name }].
-    mechanics: { type: Array, required: true },
-    isSaving: { type: Boolean, default: false },
-    // Message from the server (e.g. validation error) to show in the dialog.
-    serverError: { type: String, default: '' },
-});
-
-const emit = defineEmits(['close', 'save']);
+// `saved` passes the new ticket and whether the bike is here already.
+const emit = defineEmits(['close', 'saved']);
 
 const NEW_BIKE = 'new';
+
+const { lastMechanicId } = useBoard();
+const { form: newCustomer, fill: fillCustomer } = useForm(emptyCustomer);
+const { form: newBike, fill: fillBike } = useForm(emptyBike);
+const { form: ticket } = useForm(emptyTicket, { mechanic_id: lastMechanicId.value });
+const saving = useAction('ticket.create');
 
 const bikeOptions = ref(null);
 // "search": pick an existing customer; "new": enter a phone or walk-in customer.
 const customerMode = ref('search');
 const selectedCustomer = ref(null);
-const newCustomer = ref(emptyCustomer());
 // A bike id, or NEW_BIKE to enter a bike for this customer.
 const bikeChoice = ref(null);
-const newBike = ref(emptyBike());
 const bikeBeingEdited = ref(null);
-const ticket = ref(emptyTicket());
-const isCreatingCustomer = ref(false);
-const localError = ref('');
 
-function emptyCustomer() {
-    return { first_name: '', last_name: '', email: '', phone: '', sms_opt_in: false };
-}
-
-function emptyBike() {
-    return { brand: '', model: '', type: null, color: null };
-}
-
-function emptyTicket(mechanicId = null) {
-    return { due: isoDue(1, '12:00'), task: '', mechanicId, isBikeHere: true };
-}
-
-const errorMessage = computed(() => localError.value || props.serverError);
-const isBusy = computed(() => props.isSaving || isCreatingCustomer.value);
 const customerBikes = computed(() => selectedCustomer.value?.bikes ?? []);
 const isEnteringBike = computed(() => customerMode.value === 'new' || bikeChoice.value === NEW_BIKE);
 const selectedBike = computed(() => customerBikes.value.find((bike) => bike.id === bikeChoice.value) ?? null);
 
-const hasBikeBasics = computed(() => newBike.value.brand.trim() !== '' && newBike.value.type && newBike.value.color);
 const hasCustomer = computed(() =>
-    customerMode.value === 'new'
-        ? newCustomer.value.first_name.trim() !== '' &&
-          newCustomer.value.last_name.trim() !== '' &&
-          (newCustomer.value.email.trim() !== '' || newCustomer.value.phone.trim() !== '')
-        : selectedCustomer.value !== null,
+    customerMode.value === 'new' ? isCustomerComplete(newCustomer.value) : selectedCustomer.value !== null,
 );
-const hasBike = computed(() => (isEnteringBike.value ? hasBikeBasics.value : selectedBike.value !== null));
+const hasBike = computed(() => (isEnteringBike.value ? isBikeComplete(newBike.value) : selectedBike.value !== null));
 const canSave = computed(
-    () =>
-        props.isOnline &&
-        !isBusy.value &&
-        hasCustomer.value &&
-        hasBike.value &&
-        ticket.value.mechanicId !== null &&
-        ticket.value.task.trim() !== '',
+    () => hasCustomer.value && hasBike.value && ticket.value.mechanic_id !== null && ticket.value.subject.trim() !== '',
 );
 
-// Start with a clean form each time the modal opens; keep the last chosen mechanic.
-watch(
-    () => props.open,
-    async (isOpen) => {
-        if (!isOpen) {
-            return;
-        }
-        customerMode.value = 'search';
-        selectedCustomer.value = null;
-        newCustomer.value = emptyCustomer();
-        bikeChoice.value = null;
-        newBike.value = emptyBike();
-        ticket.value = emptyTicket(ticket.value.mechanicId);
-        localError.value = '';
-        try {
-            bikeOptions.value = await fetchBikeOptions();
-        } catch (error) {
-            localError.value = `Auswahllisten konnten nicht geladen werden: ${error.message}`;
-        }
-    },
+onMounted(() =>
+    saving.run(async () => {
+        bikeOptions.value = await fetchBikeOptions();
+    }, 'bike.options'),
 );
 
 function selectCustomer(customer) {
@@ -102,14 +58,14 @@ function selectCustomer(customer) {
     } else {
         bikeChoice.value = customer.bikes.length ? null : NEW_BIKE;
     }
-    newBike.value = emptyBike();
+    fillBike();
 }
 
 function startNewCustomer(searchTerm) {
     const [firstName = '', ...lastNames] = searchTerm.split(/\s+/).filter(Boolean);
     customerMode.value = 'new';
-    newCustomer.value = { ...emptyCustomer(), first_name: firstName, last_name: lastNames.join(' ') };
-    newBike.value = emptyBike();
+    fillCustomer({ first_name: firstName, last_name: lastNames.join(' ') });
+    fillBike();
 }
 
 function changeCustomer() {
@@ -123,46 +79,48 @@ function onBikeSaved(updatedBike) {
     bikeBeingEdited.value = null;
 }
 
-/**
- * Creates the new customer and/or bike first, then hands the ticket to the board.
- * After creating, the form switches to the saved customer, so a retry never creates them twice.
- */
-async function save() {
-    if (!canSave.value) {
-        return;
-    }
-    isCreatingCustomer.value = true;
-    localError.value = '';
-    try {
-        if (customerMode.value === 'new') {
-            const created = await createCustomer({ ...newCustomer.value, bike: newBike.value });
-            customerMode.value = 'search';
-            selectCustomer(created);
-        } else if (bikeChoice.value === NEW_BIKE) {
-            const created = await addBike(selectedCustomer.value.id, newBike.value);
-            selectedCustomer.value.bikes = [...customerBikes.value, created];
-            bikeChoice.value = created.id;
-        }
-    } catch (error) {
-        localError.value = error.message;
+async function saveNewCustomer() {
+    const created = await createCustomer({ ...newCustomer.value, bike: newBike.value });
+    customerMode.value = 'search';
+    selectCustomer(created);
+}
 
-        return;
-    } finally {
-        isCreatingCustomer.value = false;
-    }
+async function saveNewBike() {
+    const created = await addBike(selectedCustomer.value.id, newBike.value);
+    selectedCustomer.value.bikes = [...customerBikes.value, created];
+    bikeChoice.value = created.id;
+}
 
-    emit('save', {
+async function saveTicket() {
+    const { isBikeHere, ...fields } = ticket.value;
+    const created = await createTicket({
+        ...fields,
+        subject: fields.subject.trim(),
+        due_at: fields.due_at || emptyTicket().due_at,
         customer_id: selectedCustomer.value.id,
         bike_id: bikeChoice.value,
-        subject: ticket.value.task.trim(),
-        mechanic_id: ticket.value.mechanicId,
-        due_at: ticket.value.due || isoDue(1, '12:00'),
-    }, ticket.value.isBikeHere);
+    });
+    lastMechanicId.value = fields.mechanic_id;
+    emit('saved', created, isBikeHere);
+}
+
+/**
+ * Saves the new customer or bike first. The form then switches to the saved one, so trying again
+ * after an error never creates them twice.
+ */
+async function save() {
+    if (customerMode.value === 'new' && !(await saving.run(saveNewCustomer, 'customer.save'))) {
+        return;
+    }
+    if (bikeChoice.value === NEW_BIKE && !(await saving.run(saveNewBike, 'bike.save'))) {
+        return;
+    }
+    await saving.run(saveTicket);
 }
 </script>
 
 <template>
-    <BaseModal :open="open" title="Neues Ticket" @close="emit('close')">
+    <FormModal title="Neues Ticket" :saving="saving" :can-save="canSave" @close="emit('close')" @save="save">
         <template v-if="bikeOptions">
             <!-- Customer -->
             <CustomerSearch
@@ -219,40 +177,27 @@ async function save() {
             </div>
             <div class="form-group">
                 <label for="in-tasks">Aufgabenbeschreibung</label>
-                <input id="in-tasks" v-model="ticket.task" type="text" placeholder="Reifen, Wartung" />
+                <input id="in-tasks" v-model="ticket.subject" type="text" maxlength="255" placeholder="Reifen, Wartung" />
             </div>
             <div class="form-group">
                 <label for="in-due">Fertig bis</label>
-                <input id="in-due" v-model="ticket.due" type="datetime-local" />
+                <input id="in-due" v-model="ticket.due_at" type="datetime-local" />
             </div>
             <div class="form-group">
                 <label for="in-mech">Mechaniker</label>
-                <select id="in-mech" v-model="ticket.mechanicId">
-                    <option :value="null" disabled>Mechaniker wählen…</option>
-                    <option v-for="mechanic in mechanics" :key="mechanic.id" :value="mechanic.id">
-                        {{ mechanic.name }}
-                    </option>
-                </select>
+                <MechanicSelect id="in-mech" v-model="ticket.mechanic_id" placeholder="Mechaniker wählen…" />
             </div>
 
             <BikeEditModal
+                v-if="bikeBeingEdited"
                 :bike="bikeBeingEdited"
                 :options="bikeOptions"
                 @close="bikeBeingEdited = null"
                 @saved="onBikeSaved"
             />
         </template>
-        <p v-else-if="!errorMessage">Wird geladen…</p>
-
-        <p v-if="errorMessage" class="server-error" role="alert">{{ errorMessage }}</p>
-
-        <template #buttons>
-            <button type="button" class="btn-cancel" @click="emit('close')">Abbrechen</button>
-            <button type="button" class="btn-save" :disabled="!canSave" @click="save">
-                {{ isBusy ? 'Speichert…' : 'Speichern' }}
-            </button>
-        </template>
-    </BaseModal>
+        <p v-else-if="!saving.error">Wird geladen…</p>
+    </FormModal>
 </template>
 
 <style scoped>
@@ -336,11 +281,5 @@ h3 {
 
 .btn-edit-bike {
     flex: none;
-}
-
-.server-error {
-    font-size: 18px;
-    font-weight: 700;
-    color: var(--danger);
 }
 </style>

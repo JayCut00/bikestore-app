@@ -1,7 +1,7 @@
 <script setup>
-defineProps({
-    lastSyncLabel: { type: String, required: true },
-});
+import { useBoard } from '../../composables/useBoard.js';
+
+const { lastSyncLabel } = useBoard();
 </script>
 
 <template>

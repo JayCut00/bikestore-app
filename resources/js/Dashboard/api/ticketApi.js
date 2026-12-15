@@ -10,7 +10,7 @@ export const fetchMechanics = () => request('GET', `${BASE_URL}/mechanics`);
 /** @param {{customer_id: number, bike_id: number, subject: string, mechanic_id: number, due_at: string}} ticket */
 export const createTicket = (ticket) => request('POST', `${BASE_URL}/tickets`, ticket);
 
-/** @param {{status: string, changed_by: number, due_at?: string, parts_days?: number}} change */
+/** @param {{status: string, changed_by: ?number, due_at?: string, parts_days?: number}} change */
 export const changeTicketStatus = (ticketId, change) => request('POST', `${BASE_URL}/tickets/${ticketId}/status`, change);
 
 /** Restores the previous status state (undo). */

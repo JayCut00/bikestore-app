@@ -1,21 +1,19 @@
 <script setup>
 import { computed } from 'vue';
 import TicketCard from './TicketCard.vue';
-import { STATUS_LABELS, isOverdue } from '../../utils/ticketUtils.js';
+import { useBoard } from '../../composables/useBoard.js';
+import { STATUS_LABELS, byDue, isOverdue } from '../../utils/ticketUtils.js';
 
 const props = defineProps({
     status: { type: String, required: true },
-    tickets: { type: Array, required: true },
-    now: { type: Number, required: true },
-    isOnline: { type: Boolean, required: true },
-    canChangeStatus: { type: Boolean, default: false },
     // When a single status is filtered, cards sit side by side in a grid.
     isFiltered: { type: Boolean, default: false },
 });
 
-defineEmits(['change-status']);
+const { tickets: allTickets, now } = useBoard();
 
-const overdueCount = computed(() => props.tickets.filter((ticket) => isOverdue(ticket, props.now)).length);
+const tickets = computed(() => allTickets.value.filter((ticket) => ticket.status === props.status).sort(byDue));
+const overdueCount = computed(() => tickets.value.filter((ticket) => isOverdue(ticket, now.value)).length);
 const overdueLabel = computed(() => `${overdueCount.value} überfällig`);
 </script>
 
@@ -29,15 +27,7 @@ const overdueLabel = computed(() => `${overdueCount.value} überfällig`);
             </span>
         </h2>
         <div class="column-cards" :class="{ 'column-cards-grid': isFiltered }">
-            <TicketCard
-                v-for="ticket in tickets"
-                :key="ticket.id"
-                :ticket="ticket"
-                :now="now"
-                :is-online="isOnline"
-                :can-change-status="canChangeStatus"
-                @change-status="$emit('change-status', $event)"
-            />
+            <TicketCard v-for="ticket in tickets" :key="ticket.id" :ticket="ticket" />
         </div>
     </section>
 </template>

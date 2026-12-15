@@ -1,87 +1,56 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
-import BaseModal from './BaseModal.vue';
+import { computed } from 'vue';
+import FormModal from './FormModal.vue';
+import MechanicSelect from '../board/MechanicSelect.vue';
 import WorkItemPicker from './WorkItemPicker.vue';
 import { proposeExtraWork } from '../../api/approvalApi.js';
+import { useAction } from '../../composables/useAction.js';
+import { useBoard } from '../../composables/useBoard.js';
+import { useForm } from '../../composables/useForm.js';
+import { emptyProposal } from '../../utils/forms.js';
 
 /** Puts together extra work for the customer, with the reason and who proposes it. */
 const props = defineProps({
-    open: { type: Boolean, required: true },
     ticketId: { type: Number, required: true },
-    mechanics: { type: Array, required: true },
-    // The shared tablet account has to say who is proposing.
-    needsName: { type: Boolean, required: true },
-    isOnline: { type: Boolean, required: true },
 });
 
-const emit = defineEmits(['close', 'proposed']);
+const emit = defineEmits(['close', 'saved']);
 
-const selection = ref({ items: [], isValid: false });
-const reason = ref('');
-const proposedBy = ref(null);
-const isSaving = ref(false);
-const errorMessage = ref('');
-
-watch(
-    () => props.open,
-    () => {
-        selection.value = { items: [], isValid: false };
-        reason.value = '';
-        proposedBy.value = null;
-        errorMessage.value = '';
-    },
-);
+const { isSharedAccount } = useBoard();
+const { form } = useForm(emptyProposal);
+const saving = useAction('proposal.send');
 
 const canSave = computed(
-    () => props.isOnline && !isSaving.value && reason.value.trim() && (!props.needsName || proposedBy.value) && selection.value.isValid,
+    () => form.value.work.isValid && form.value.reason.trim() !== '' && (!isSharedAccount || form.value.proposed_by !== null),
 );
 
-async function save() {
-    isSaving.value = true;
-    errorMessage.value = '';
-    try {
-        const ticket = await proposeExtraWork(props.ticketId, {
-            reason: reason.value.trim(),
-            proposed_by: props.needsName ? proposedBy.value : null,
-            items: selection.value.items,
-        });
-        emit('proposed', ticket);
-    } catch (error) {
-        errorMessage.value = error.message;
-    } finally {
-        isSaving.value = false;
-    }
-}
+const save = () =>
+    saving.run(async () => {
+        const { reason, proposed_by, work } = form.value;
+        emit('saved', await proposeExtraWork(props.ticketId, { reason: reason.trim(), proposed_by, items: work.items }));
+    });
 </script>
 
 <template>
-    <BaseModal :open="open" title="Zusatzarbeit vorschlagen" wide @close="emit('close')">
-        <WorkItemPicker is-extra-work @change="selection = $event">
+    <FormModal
+        title="Zusatzarbeit vorschlagen"
+        wide
+        save-label="Senden"
+        busy-label="Sendet…"
+        :saving="saving"
+        :can-save="canSave"
+        @close="emit('close')"
+        @save="save"
+    >
+        <WorkItemPicker v-model="form.work" is-extra-work>
             <div class="form-group">
                 <label for="extra-reason">Begründung für den Kunden</label>
-                <textarea id="extra-reason" v-model="reason" rows="3" maxlength="1000" placeholder="Was ist aufgefallen, warum ist es nötig?"></textarea>
+                <textarea id="extra-reason" v-model="form.reason" rows="3" maxlength="1000" placeholder="Was ist aufgefallen, warum ist es nötig?"></textarea>
             </div>
-            <div v-if="needsName" class="form-group">
+            <div v-if="isSharedAccount" class="form-group">
                 <label for="extra-name">Wer schlägt das vor?</label>
-                <select id="extra-name" v-model="proposedBy">
-                    <option :value="null" disabled>Namen wählen…</option>
-                    <option v-for="mechanic in mechanics" :key="mechanic.id" :value="mechanic.id">{{ mechanic.name }}</option>
-                </select>
+                <MechanicSelect id="extra-name" v-model="form.proposed_by" />
             </div>
         </WorkItemPicker>
-        <p v-if="errorMessage" class="error" role="alert">{{ errorMessage }}</p>
-
-        <template #buttons>
-            <button type="button" class="btn-cancel" @click="emit('close')">Abbrechen</button>
-            <button type="button" class="btn-save" :disabled="!canSave" @click="save">{{ isSaving ? 'Sendet…' : 'Senden' }}</button>
-        </template>
-    </BaseModal>
+    </FormModal>
 </template>
-
-<style scoped>
-.error {
-    font-size: 20px;
-    font-weight: 700;
-    color: var(--danger);
-}
-</style>

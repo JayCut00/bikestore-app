@@ -134,6 +134,28 @@ class TicketApiTest extends TestCase
             ->assertJsonValidationErrors('changed_by');
     }
 
+    public function test_personal_login_is_recorded_without_asking_for_a_name(): void
+    {
+        $apprentice = User::factory()->apprentice()->create();
+        $ticket = Ticket::factory()->create(['status' => TicketStatus::InArbeit]);
+
+        $this->actingAs($apprentice)
+            ->postJson(route('api.v1.tickets.status', $ticket), ['status' => 'fertig'])
+            ->assertOk()
+            ->assertJsonPath('data.status_changed_by.id', $apprentice->id);
+    }
+
+    public function test_personal_login_cannot_sign_for_a_colleague(): void
+    {
+        $apprentice = User::factory()->apprentice()->create();
+        $ticket = Ticket::factory()->create(['status' => TicketStatus::InArbeit]);
+
+        $this->actingAs($apprentice)
+            ->changeStatus($ticket, ['status' => 'fertig', 'changed_by' => $this->mechanic->id])
+            ->assertOk()
+            ->assertJsonPath('data.status_changed_by.id', $apprentice->id);
+    }
+
     public function test_ordering_parts_clears_due_date_and_sets_parts_eta(): void
     {
         $this->travelTo('2026-12-14 10:00');

@@ -1,21 +1,19 @@
 <script setup>
 import { computed } from 'vue';
 import StatusIcon from './StatusIcon.vue';
+import { useBoard } from '../../composables/useBoard.js';
 import { brandOf, formatDue, isOverdue, ticketPageHash } from '../../utils/ticketUtils.js';
 
 const props = defineProps({
     ticket: { type: Object, required: true },
-    now: { type: Number, required: true },
-    isOnline: { type: Boolean, required: true },
-    canChangeStatus: { type: Boolean, default: false },
 });
 
-defineEmits(['change-status']);
+const { user, isOnline, now, askStatusChange } = useBoard();
 
 const isCollapsed = computed(() => props.ticket.status === 'fertig');
-// `now` is a dependency so overdue state refreshes every minute.
-const overdue = computed(() => isOverdue(props.ticket, props.now));
-const dueLabel = computed(() => (props.now, formatDue(props.ticket)));
+// `now` is a dependency so "Heute" and the overdue state stay right on a screen that is always on.
+const overdue = computed(() => isOverdue(props.ticket, now.value));
+const dueLabel = computed(() => (now.value, formatDue(props.ticket)));
 </script>
 
 <template>
@@ -25,11 +23,11 @@ const dueLabel = computed(() => (props.now, formatDue(props.ticket)));
         <div class="card-head">
             <a class="ticket-no" :href="ticketPageHash(ticket.number)" title="Ticket öffnen">{{ ticket.number }}</a>
             <button
-                v-if="canChangeStatus"
+                v-if="user.can.change_status"
                 class="card-edit"
                 :disabled="!isOnline"
                 aria-label="Status ändern"
-                @click="$emit('change-status', ticket)"
+                @click="askStatusChange(ticket)"
             >
                 <StatusIcon />
             </button>

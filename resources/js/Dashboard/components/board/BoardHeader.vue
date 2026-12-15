@@ -1,16 +1,9 @@
 <script setup>
-defineProps({
-    lastSyncLabel: { type: String, required: true },
-    isOnline: { type: Boolean, required: true },
-    userName: { type: String, required: true },
-    canCreateTickets: { type: Boolean, default: false },
-    canManageStatuses: { type: Boolean, default: false },
-    canManagePriceList: { type: Boolean, default: false },
-    canReviewExtraWork: { type: Boolean, default: false },
-    reviewCount: { type: Number, default: 0 },
-});
+import { useBoard } from '../../composables/useBoard.js';
 
 defineEmits(['new-ticket', 'logout']);
+
+const { user, isOnline, lastSyncLabel, proposalsToReview } = useBoard();
 </script>
 
 <template>
@@ -21,13 +14,15 @@ defineEmits(['new-ticket', 'logout']);
         </div>
         <div class="header-actions">
             <span class="last-sync">Stand {{ lastSyncLabel }}</span>
-            <a v-if="canReviewExtraWork" class="btn-logout" :class="{ 'has-work': reviewCount }" href="#/pruefen">Zu prüfen ({{ reviewCount }})</a>
-            <a v-if="canManagePriceList" class="btn-logout" href="#/einstellungen/preisliste">Preisliste</a>
-            <a v-if="canManageStatuses" class="btn-logout" href="#/einstellungen/unterstatus">Unterstatus</a>
-            <button class="btn-logout" :title="`Angemeldet als ${userName}`" @click="$emit('logout')">
-                {{ userName }} · Abmelden
+            <a v-if="user.can.review_extra_work" class="btn-logout" :class="{ 'has-work': proposalsToReview.length }" href="#/pruefen">
+                Zu prüfen ({{ proposalsToReview.length }})
+            </a>
+            <a v-if="user.can.manage_price_list" class="btn-logout" href="#/einstellungen/preisliste">Preisliste</a>
+            <a v-if="user.can.manage_statuses" class="btn-logout" href="#/einstellungen/unterstatus">Unterstatus</a>
+            <button class="btn-logout" :title="`Angemeldet als ${user.name}`" @click="$emit('logout')">
+                {{ user.name }} · Abmelden
             </button>
-            <button v-if="canCreateTickets" class="btn-new" :disabled="!isOnline" @click="$emit('new-ticket')">
+            <button v-if="user.can.create_tickets" class="btn-new" :disabled="!isOnline" @click="$emit('new-ticket')">
                 + Neu
             </button>
         </div>

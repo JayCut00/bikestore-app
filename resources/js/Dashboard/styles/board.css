@@ -59,6 +59,11 @@
     color: var(--petrol);
 }
 
+.muted {
+    font-size: 18px;
+    color: var(--muted);
+}
+
 /* Forms inside modals. */
 .form-group {
     display: flex;
@@ -80,6 +85,22 @@
     border-radius: 10px;
     background: var(--white);
     color: var(--dark);
+}
+
+/* Two fields next to each other. */
+.field-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.field-row .form-group {
+    min-width: 0;
+}
+
+.field-row input,
+.field-row select {
+    width: 100%;
 }
 
 .modal-buttons {

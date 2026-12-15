@@ -1,7 +1,10 @@
 <script setup>
 import { computed, ref } from 'vue';
+import ErrorMessage from '../feedback/ErrorMessage.vue';
 import ExtraWorkModal from '../modals/ExtraWorkModal.vue';
 import { reviewProposal, withdrawProposal } from '../../api/approvalApi.js';
+import { useAction } from '../../composables/useAction.js';
+import { useBoard } from '../../composables/useBoard.js';
 import { formatCents } from '../../utils/priceUtils.js';
 import { formatTimestamp } from '../../utils/ticketUtils.js';
 
@@ -9,45 +12,34 @@ import { formatTimestamp } from '../../utils/ticketUtils.js';
 const props = defineProps({
     // Ticket page data, with approval_requests (newest first) and customer_url.
     ticket: { type: Object, required: true },
-    user: { type: Object, required: true },
-    mechanics: { type: Array, required: true },
-    isOnline: { type: Boolean, required: true },
 });
 
 const emit = defineEmits(['updated']);
 
+const { user, isOnline } = useBoard();
+const answering = useAction('proposal.approve');
 const isModalOpen = ref(false);
-const isBusy = ref(false);
-const errorMessage = ref('');
-const rejectNote = ref('');
 const isRejecting = ref(false);
+const rejectNote = ref('');
 const isCopied = ref(false);
 
 /** How the customer is told automatically; empty when staff has to do it. */
 const linkChannels = computed(() => [props.ticket.customer.sms_opt_in && 'SMS', props.ticket.customer.email && 'E-Mail'].filter(Boolean).join(' und '));
 
-const hasOpenProposal = () => props.ticket.approval_requests.some((proposal) => ['in_review', 'sent'].includes(proposal.status));
+const hasOpenProposal = computed(() => props.ticket.approval_requests.some((proposal) => ['in_review', 'sent'].includes(proposal.status)));
 
-async function run(action) {
-    isBusy.value = true;
-    errorMessage.value = '';
-    try {
-        emit('updated', await action());
+const approve = (proposal) => answering.run(async () => emit('updated', await reviewProposal(proposal.id, true)), 'proposal.approve');
+
+const reject = (proposal) =>
+    answering.run(async () => {
+        emit('updated', await reviewProposal(proposal.id, false, rejectNote.value.trim() || null));
         isRejecting.value = false;
         rejectNote.value = '';
-    } catch (error) {
-        errorMessage.value = error.message;
-    } finally {
-        isBusy.value = false;
-    }
-}
-
-const approve = (proposal) => run(() => reviewProposal(proposal.id, true));
-const reject = (proposal) => run(() => reviewProposal(proposal.id, false, rejectNote.value.trim() || null));
+    }, 'proposal.reject');
 
 function withdraw(proposal) {
     if (window.confirm('Vorschlag zurückziehen? Der Kunde kann dann nicht mehr antworten.')) {
-        run(() => withdrawProposal(proposal.id));
+        answering.run(async () => emit('updated', await withdrawProposal(proposal.id)), 'proposal.withdraw');
     }
 }
 
@@ -62,7 +54,7 @@ async function copyLink() {
         isCopied.value = true;
         setTimeout(() => (isCopied.value = false), 3000);
     } catch {
-        errorMessage.value = 'Kopieren nicht möglich. Bitte den Link markieren und kopieren.';
+        answering.showHint('copyLink');
     }
 }
 </script>
@@ -72,7 +64,7 @@ async function copyLink() {
         <h2>Zusatzarbeiten</h2>
 
         <button
-            v-if="user.can.propose_extra_work && ticket.status !== 'abgeholt' && !hasOpenProposal()"
+            v-if="user.can.propose_extra_work && ticket.status !== 'abgeholt' && !hasOpenProposal"
             type="button"
             class="btn-save btn-propose"
             :disabled="!isOnline"
@@ -81,7 +73,7 @@ async function copyLink() {
             + Zusatzarbeit vorschlagen
         </button>
         <p v-if="!ticket.approval_requests.length" class="muted">Noch keine Zusatzarbeiten.</p>
-        <p v-if="errorMessage" class="error" role="alert">{{ errorMessage }}</p>
+        <ErrorMessage :message="answering.error" />
 
         <article v-for="proposal in ticket.approval_requests" :key="proposal.id" class="proposal">
             <p class="state" :class="`state-${proposal.status}`">{{ proposal.status_label }}</p>
@@ -105,15 +97,15 @@ async function copyLink() {
             <template v-if="proposal.status === 'in_review'">
                 <p class="reasons">Prüfung nötig: {{ proposal.review_reasons.join(', ') }}</p>
                 <div v-if="user.can.review_extra_work && !isRejecting" class="buttons">
-                    <button type="button" class="btn-cancel" :disabled="isBusy || !isOnline" @click="isRejecting = true">Ablehnen</button>
-                    <button type="button" class="btn-save" :disabled="isBusy || !isOnline" @click="approve(proposal)">Genehmigen und senden</button>
+                    <button type="button" class="btn-cancel" :disabled="answering.isBusy || !isOnline" @click="isRejecting = true">Ablehnen</button>
+                    <button type="button" class="btn-save" :disabled="answering.isBusy || !isOnline" @click="approve(proposal)">Genehmigen und senden</button>
                 </div>
                 <div v-else-if="user.can.review_extra_work" class="form-group">
                     <label for="reject-note">Grund (optional)</label>
                     <input id="reject-note" v-model="rejectNote" maxlength="255" />
                     <div class="buttons">
                         <button type="button" class="btn-cancel" @click="isRejecting = false">Zurück</button>
-                        <button type="button" class="btn-save" :disabled="isBusy || !isOnline" @click="reject(proposal)">Ja, ablehnen</button>
+                        <button type="button" class="btn-save" :disabled="answering.isBusy || !isOnline" @click="reject(proposal)">Ja, ablehnen</button>
                     </div>
                 </div>
             </template>
@@ -131,22 +123,14 @@ async function copyLink() {
                 v-if="user.can.propose_extra_work && ['in_review', 'sent'].includes(proposal.status)"
                 type="button"
                 class="btn-withdraw"
-                :disabled="isBusy || !isOnline"
+                :disabled="answering.isBusy || !isOnline"
                 @click="withdraw(proposal)"
             >
                 Zurückziehen
             </button>
         </article>
 
-        <ExtraWorkModal
-            :open="isModalOpen"
-            :ticket-id="ticket.id"
-            :mechanics="mechanics"
-            :needs-name="user.role === 'workshop'"
-            :is-online="isOnline"
-            @close="isModalOpen = false"
-            @proposed="onProposed"
-        />
+        <ExtraWorkModal v-if="isModalOpen" :ticket-id="ticket.id" @close="isModalOpen = false" @saved="onProposed" />
     </section>
 </template>
 
@@ -215,11 +199,6 @@ small {
     font-weight: 800;
 }
 
-.muted {
-    font-size: 18px;
-    color: var(--muted);
-}
-
 .reasons {
     padding-left: 10px;
     border-left: 4px solid var(--orange);
@@ -256,11 +235,5 @@ small {
     background: none;
     border: none;
     cursor: pointer;
-}
-
-.error {
-    font-size: 20px;
-    font-weight: 700;
-    color: var(--danger);
 }
 </style>

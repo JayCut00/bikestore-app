@@ -53,4 +53,22 @@ class StoreBikeRequest extends FormRequest
             "{$prefix}notes" => ['nullable', 'string', 'max:2000'],
         ];
     }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return self::bikeMessages();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function bikeMessages(string $prefix = ''): array
+    {
+        return [
+            "{$prefix}frame_size.*" => 'Bitte eine Rahmengröße von 30 bis 70 cm eingeben, ohne Komma.',
+        ];
+    }
 }

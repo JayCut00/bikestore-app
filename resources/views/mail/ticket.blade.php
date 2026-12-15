@@ -25,14 +25,19 @@
                             <p style="margin:0 0 20px;font-size:16px;color:#4A4A4A">{{ $bikeName }} · Ticket {{ $ticketNumber }}</p>
                             <p style="margin:0 0 14px">Guten Tag {{ $customerName }},</p>
                             @foreach ($paragraphs as $paragraph)
-                                <p style="margin:0 0 14px">{{ $paragraph }}</p>
+                            <p style="margin:0 0 14px">{{ $paragraph }}</p>
                             @endforeach
                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 22px">
                                 @foreach ($rows as [$label, $value])
-                                    <tr>
-                                        <td valign="top" style="padding:9px 12px 9px 0;border-top:1px solid #D8D3C8;{{ $loop->last ? 'font-weight:bold' : '' }}">{{ $label }}</td>
-                                        <td valign="top" align="right" style="padding:9px 0;border-top:1px solid #D8D3C8;{{ $loop->last ? 'font-weight:bold' : '' }}">{{ $value }}</td>
-                                    </tr>
+                                <tr>
+                                    @if ($loop->last)
+                                    <td valign="top" style="padding:9px 12px 9px 0;border-top:1px solid #D8D3C8;font-weight:bold">{{ $label }}</td>
+                                    <td valign="top" align="right" style="padding:9px 0;border-top:1px solid #D8D3C8;font-weight:bold">{{ $value }}</td>
+                                    @else
+                                    <td valign="top" style="padding:9px 12px 9px 0;border-top:1px solid #D8D3C8">{{ $label }}</td>
+                                    <td valign="top" align="right" style="padding:9px 0;border-top:1px solid #D8D3C8">{{ $value }}</td>
+                                    @endif
+                                </tr>
                                 @endforeach
                             </table>
                             <a href="{{ $url }}" style="display:block;padding:15px 20px;border-radius:10px;background:#1F4E5A;color:#FFFFFF;font-size:18px;font-weight:bold;text-align:center;text-decoration:none">{{ $button }}</a>

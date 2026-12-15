@@ -1,3 +1,5 @@
+{{-- Extra work the customer is asked about, the confirmation step, or the answer given. --}}
+@props(['ticket', 'approvalRequest', 'total', 'hasParts', 'isAwaitingAnswer', 'answer', 'safetyWarning'])
 <section class="action-card" id="freigabe">
     <h2 class="action-title">Zusätzliche Arbeit ist nötig</h2>
     <p class="action-sub">{{ $approvalRequest->reason }}</p>

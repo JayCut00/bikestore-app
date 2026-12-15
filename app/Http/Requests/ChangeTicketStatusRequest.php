@@ -35,7 +35,13 @@ class ChangeTicketStatusRequest extends FormRequest
                 'integer',
                 Rule::exists('custom_statuses', 'id')->where('status', $this->input('status'))->where('active', true),
             ],
-            'changed_by' => ['required', 'integer', Rule::exists('users', 'id')->whereIn('role', Role::assignable())],
+            // On the shared tablet people pick their name; with a personal login we know who it is.
+            'changed_by' => [
+                Rule::requiredIf($this->user()->role->isShared()),
+                'nullable',
+                'integer',
+                Rule::exists('users', 'id')->whereIn('role', Role::assignable()),
+            ],
             'parts_days' => [Rule::requiredIf($this->ordersParts()), 'nullable', 'integer', 'min:1', 'max:60'],
             'due_at' => [Rule::requiredIf($this->partsHaveArrived()), 'nullable', 'date'],
         ];
@@ -90,6 +96,14 @@ class ChangeTicketStatusRequest extends FormRequest
     {
         return $this->ticket()->status === TicketStatus::Teile
             && in_array($this->input('status'), [TicketStatus::InArbeit->value, TicketStatus::Angenommen->value], true);
+    }
+
+    /**
+     * A name sent along with a personal login is ignored, so nobody can sign for a colleague.
+     */
+    public function changedBy(): int
+    {
+        return $this->user()->role->isShared() ? $this->integer('changed_by') : $this->user()->id;
     }
 
     private function ticket(): Ticket

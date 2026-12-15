@@ -1,4 +1,6 @@
-@php use App\Models\ApprovalRequestItem; @endphp
+{{-- The agreed work with its prices. --}}
+@use('App\Models\ApprovalRequestItem')
+@props(['ticket'])
 <section class="panel">
     <h2 class="panel-title">Was wir machen</h2>
     <ul class="work-list">

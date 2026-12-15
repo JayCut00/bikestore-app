@@ -24,6 +24,7 @@ class UserResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'role' => $this->role->value,
+            'must_change_password' => $this->when($request->user()?->is($this->resource), $this->must_change_password),
             'can' => $this->when($request->user()?->is($this->resource), fn (): array => [
                 'create_tickets' => $this->resource->can('create', Ticket::class),
                 'edit_tickets' => $this->role->canCreateTickets(),

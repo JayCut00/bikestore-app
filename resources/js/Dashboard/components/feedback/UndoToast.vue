@@ -1,10 +1,13 @@
 <script setup>
+import { useBoard } from '../../composables/useBoard.js';
+
 defineProps({
     message: { type: String, required: true },
-    isOnline: { type: Boolean, required: true },
 });
 
 defineEmits(['undo']);
+
+const { isOnline } = useBoard();
 </script>
 
 <template>

@@ -24,4 +24,12 @@ class UpdateBikeRequest extends FormRequest
     {
         return StoreBikeRequest::bikeRules();
     }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return StoreBikeRequest::bikeMessages();
+    }
 }

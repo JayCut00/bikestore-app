@@ -1,23 +1,20 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
+import ErrorMessage from '../feedback/ErrorMessage.vue';
 import ServiceModal from '../modals/ServiceModal.vue';
 import { fetchServices, updateService } from '../../api/serviceApi.js';
+import { useAction } from '../../composables/useAction.js';
+import { useBoard } from '../../composables/useBoard.js';
 import { formatServicePrice } from '../../utils/priceUtils.js';
+import { goToBoard } from '../../utils/ticketUtils.js';
 
-const props = defineProps({
-    isOnline: { type: Boolean, required: true },
-});
-
-const emit = defineEmits(['back']);
-
+const { isOnline } = useBoard();
 const services = ref([]);
-const isLoading = ref(true);
-const errorMessage = ref('');
+const loading = useAction('services.load');
+const toggling = useAction('service.save');
 const searchTerm = ref('');
 const isModalOpen = ref(false);
 const editedService = ref(null);
-// Id of the service being switched on or off.
-const togglingId = ref(null);
 
 // Categories keep the order of the price list.
 const categories = computed(() => [...new Set(services.value.map((service) => service.category))]);
@@ -31,17 +28,10 @@ const groups = computed(() => {
         .filter((group) => group.services.length);
 });
 
-async function load() {
-    isLoading.value = true;
-    errorMessage.value = '';
-    try {
+const load = () =>
+    loading.run(async () => {
         services.value = await fetchServices();
-    } catch (error) {
-        errorMessage.value = `Preisliste konnte nicht geladen werden: ${error.message}`;
-    } finally {
-        isLoading.value = false;
-    }
-}
+    });
 
 onMounted(load);
 
@@ -64,33 +54,24 @@ function onSaved(saved) {
     isModalOpen.value = false;
 }
 
-async function toggleActive(service) {
-    togglingId.value = service.id;
-    errorMessage.value = '';
-    try {
-        putInList(await updateService(service.id, { ...service, active: !service.active }));
-    } catch (error) {
-        errorMessage.value = error.message;
-    } finally {
-        togglingId.value = null;
-    }
-}
+const toggleActive = (service) =>
+    toggling.run(async () => putInList(await updateService(service.id, { ...service, active: !service.active })));
 </script>
 
 <template>
     <section class="price-list board-page">
         <div class="head">
-            <button type="button" class="btn-plain" @click="emit('back')">← Board</button>
+            <button type="button" class="btn-plain" @click="goToBoard">← Board</button>
             <h1>Preisliste</h1>
             <input v-model="searchTerm" type="search" class="search" placeholder="Leistung suchen…" aria-label="Leistung suchen" />
             <button type="button" class="btn-add" :disabled="!isOnline" @click="openModal()">+ Neue Leistung</button>
         </div>
         <p class="hint">Arbeitspreise inkl. 19 % MwSt. Teile werden extra berechnet, außer bei „Teile inklusive“.</p>
-        <div v-if="errorMessage" class="error" role="alert">
-            {{ errorMessage }}
-            <button v-if="!services.length" type="button" class="btn-plain" @click="load">Erneut versuchen</button>
-        </div>
-        <p v-if="isLoading">Preisliste wird geladen…</p>
+        <ErrorMessage :message="loading.error">
+            <button type="button" class="btn-plain" @click="load">Erneut versuchen</button>
+        </ErrorMessage>
+        <ErrorMessage :message="toggling.error" />
+        <p v-if="loading.isBusy">Preisliste wird geladen…</p>
         <p v-else-if="services.length && !groups.length">Keine Leistung gefunden.</p>
 
         <section v-for="group in groups" :key="group.category" class="panel">
@@ -112,7 +93,7 @@ async function toggleActive(service) {
                     <span class="price">{{ formatServicePrice(service) }}</span>
                     <div class="actions">
                         <button type="button" class="btn-plain" :disabled="!isOnline" @click="openModal(service)">Bearbeiten</button>
-                        <button type="button" class="btn-plain" :disabled="!isOnline || togglingId !== null" @click="toggleActive(service)">
+                        <button type="button" class="btn-plain" :disabled="!isOnline || toggling.isBusy" @click="toggleActive(service)">
                             {{ service.active ? 'Deaktivieren' : 'Aktivieren' }}
                         </button>
                     </div>
@@ -121,10 +102,9 @@ async function toggleActive(service) {
         </section>
 
         <ServiceModal
-            :open="isModalOpen"
+            v-if="isModalOpen"
             :service="editedService"
             :categories="categories"
-            :is-online="isOnline"
             @close="isModalOpen = false"
             @saved="onSaved"
         />
@@ -192,12 +172,6 @@ async function toggleActive(service) {
 .description {
     font-size: 20px;
     color: var(--muted);
-}
-
-.error {
-    font-size: 22px;
-    font-weight: 700;
-    color: var(--danger);
 }
 
 li {

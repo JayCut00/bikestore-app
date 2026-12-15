@@ -1,20 +1,21 @@
 <script setup>
 import { ref, watch } from 'vue';
+import ErrorMessage from '../feedback/ErrorMessage.vue';
 import { addTicketNote } from '../../api/ticketApi.js';
+import { useAction } from '../../composables/useAction.js';
+import { useBoard } from '../../composables/useBoard.js';
 import { formatTimestamp } from '../../utils/ticketUtils.js';
 
 const props = defineProps({
     ticketId: { type: Number, required: true },
     // Notes from the ticket page, newest first: [{ id, body, author: { name }, created_at }]
     notes: { type: Array, required: true },
-    canAdd: { type: Boolean, default: false },
-    isOnline: { type: Boolean, required: true },
 });
 
+const { user, isOnline } = useBoard();
 const noteList = ref([...props.notes]);
 const draft = ref('');
-const isSaving = ref(false);
-const errorMessage = ref('');
+const saving = useAction('note.save');
 
 watch(
     () => props.notes,
@@ -23,20 +24,14 @@ watch(
     },
 );
 
-async function addNote() {
-    if (!draft.value.trim() || isSaving.value) {
+function addNote() {
+    if (!draft.value.trim() || saving.isBusy) {
         return;
     }
-    isSaving.value = true;
-    errorMessage.value = '';
-    try {
+    saving.run(async () => {
         noteList.value = [await addTicketNote(props.ticketId, draft.value.trim()), ...noteList.value];
         draft.value = '';
-    } catch (error) {
-        errorMessage.value = error.message;
-    } finally {
-        isSaving.value = false;
-    }
+    });
 }
 </script>
 
@@ -45,12 +40,12 @@ async function addNote() {
         <h2>Interne Notizen</h2>
         <p class="notes-hint">Nur für die Werkstatt – der Kunde sieht diese Notizen nie.</p>
 
-        <form v-if="canAdd" class="note-form" @submit.prevent="addNote">
+        <form v-if="user.can.add_notes" class="note-form" @submit.prevent="addNote">
             <label for="new-note" class="visually-hidden">Neue Notiz</label>
-            <textarea id="new-note" v-model="draft" rows="3" placeholder="Notiz schreiben…"></textarea>
-            <p v-if="errorMessage" class="note-error" role="alert">{{ errorMessage }}</p>
-            <button type="submit" class="btn-save" :disabled="!draft.trim() || isSaving || !isOnline">
-                {{ isSaving ? 'Speichert…' : 'Notiz speichern' }}
+            <textarea id="new-note" v-model="draft" rows="3" maxlength="2000" placeholder="Notiz schreiben…"></textarea>
+            <ErrorMessage :message="saving.error" />
+            <button type="submit" class="btn-save" :disabled="!draft.trim() || saving.isBusy || !isOnline">
+                {{ saving.isBusy ? 'Speichert…' : 'Notiz speichern' }}
             </button>
         </form>
 
@@ -108,12 +103,6 @@ async function addNote() {
 .notes-hint {
     font-size: 16px;
     color: var(--muted);
-}
-
-.note-error {
-    font-size: 18px;
-    font-weight: 700;
-    color: var(--danger);
 }
 
 .visually-hidden {

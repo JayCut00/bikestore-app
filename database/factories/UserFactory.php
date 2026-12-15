@@ -31,6 +31,7 @@ class UserFactory extends Factory
             'role' => Role::Mechanic,
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
+            'must_change_password' => false,
             'remember_token' => Str::random(10),
         ];
     }
@@ -61,6 +62,14 @@ class UserFactory extends Factory
     public function workshop(): static
     {
         return $this->state(fn (array $attributes): array => ['role' => Role::Workshop]);
+    }
+
+    /**
+     * Still has the password that was handed out.
+     */
+    public function withInitialPassword(): static
+    {
+        return $this->state(fn (array $attributes): array => ['must_change_password' => true]);
     }
 
     /**

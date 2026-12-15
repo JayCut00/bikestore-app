@@ -1,69 +1,53 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
+import ErrorMessage from '../feedback/ErrorMessage.vue';
 import { fetchApprovalSettings, updateApprovalSettings } from '../../api/approvalApi.js';
+import { useAction } from '../../composables/useAction.js';
+import { useBoard } from '../../composables/useBoard.js';
+import { useForm } from '../../composables/useForm.js';
+import { emptyApprovalSettings } from '../../utils/forms.js';
 import { centsToInput, formatCents, inputToCents } from '../../utils/priceUtils.js';
-import { brandOf, ticketPageHash } from '../../utils/ticketUtils.js';
+import { brandOf, goToBoard, ticketPageHash } from '../../utils/ticketUtils.js';
 
 /** Owner only: extra work waiting for his check, the rules that decide what he gets to see, and the parts delay SMS. */
-const props = defineProps({
-    proposals: { type: Array, required: true },
-    isOnline: { type: Boolean, required: true },
-});
-
-const emit = defineEmits(['back']);
-
-const form = ref(null);
-const isSaving = ref(false);
-const errorMessage = ref('');
-const savedMessage = ref('');
-
-function showSettings(settings) {
-    form.value = { ...settings, partLimit: centsToInput(settings.part_limit_cents), totalLimit: centsToInput(settings.total_limit_cents) };
-}
-
-onMounted(async () => {
-    try {
-        showSettings(await fetchApprovalSettings());
-    } catch (error) {
-        errorMessage.value = error.message;
-    }
-});
+const { isOnline, proposalsToReview } = useBoard();
+const { form, isDirty, fill } = useForm(emptyApprovalSettings);
+const settings = useAction('settings.save');
+const isLoaded = ref(false);
+const isSaved = ref(false);
 
 const limits = computed(() => ({ part: inputToCents(form.value.partLimit), total: inputToCents(form.value.totalLimit) }));
 
-async function save() {
-    isSaving.value = true;
-    errorMessage.value = '';
-    savedMessage.value = '';
-    try {
-        showSettings(
-            await updateApprovalSettings({
-                part_limit_cents: limits.value.part,
-                total_limit_cents: limits.value.total,
-                review_apprentice: form.value.review_apprentice,
-                review_motor_or_battery: form.value.review_motor_or_battery,
-                sms_parts_delay: form.value.sms_parts_delay,
-            }),
-        );
-        savedMessage.value = 'Gespeichert. Regeln gelten für neue Vorschläge.';
-    } catch (error) {
-        errorMessage.value = error.message;
-    } finally {
-        isSaving.value = false;
-    }
+const showSettings = (saved) =>
+    fill({ ...saved, partLimit: centsToInput(saved.part_limit_cents), totalLimit: centsToInput(saved.total_limit_cents) });
+
+onMounted(() =>
+    settings.run(async () => {
+        showSettings(await fetchApprovalSettings());
+        isLoaded.value = true;
+    }, 'settings.load'),
+);
+
+function save() {
+    const { partLimit, totalLimit, ...switches } = form.value;
+    isSaved.value = false;
+    settings.run(async () => {
+        showSettings(await updateApprovalSettings({ ...switches, part_limit_cents: limits.value.part, total_limit_cents: limits.value.total }));
+        isSaved.value = true;
+    });
 }
 </script>
 
 <template>
     <section class="review board-page">
         <div class="head">
-            <button type="button" class="btn-back" @click="emit('back')">← Board</button>
+            <button type="button" class="btn-back" @click="goToBoard">← Board</button>
             <h1>Zusatzarbeiten prüfen</h1>
         </div>
 
         <section class="panel">
-            <p v-if="!proposals.length">Nichts zu prüfen.</p>
-            <a v-for="proposal in proposals" :key="proposal.id" class="proposal" :href="ticketPageHash(proposal.ticket.number)">
+            <p v-if="!proposalsToReview.length">Nichts zu prüfen.</p>
+            <a v-for="proposal in proposalsToReview" :key="proposal.id" class="proposal" :href="ticketPageHash(proposal.ticket.number)">
                 <span class="number">{{ proposal.ticket.number }}</span>
                 <span class="info">
                     {{ brandOf(proposal.ticket) }} · {{ proposal.ticket.customer.short_name }}
@@ -73,7 +57,7 @@ async function save() {
             </a>
         </section>
 
-        <section v-if="form" class="panel">
+        <section v-if="isLoaded" class="panel">
             <h2>Wann möchte ich vorher prüfen?</h2>
             <div class="limits">
                 <div class="form-group">
@@ -91,13 +75,13 @@ async function save() {
             <h2>SMS an Kunden</h2>
             <label class="check"><input v-model="form.sms_parts_delay" type="checkbox" /> Bescheid geben, wenn Teile länger als 3 Tage dauern</label>
             <div class="save-row">
-                <span v-if="savedMessage">{{ savedMessage }}</span>
-                <button type="button" class="btn-save" :disabled="!isOnline || isSaving || limits.part === null || limits.total === null" @click="save">
-                    {{ isSaving ? 'Speichert…' : 'Speichern' }}
+                <span v-if="isSaved && !isDirty">Gespeichert. Regeln gelten für neue Vorschläge.</span>
+                <button type="button" class="btn-save" :disabled="!isOnline || settings.isBusy || limits.part === null || limits.total === null" @click="save">
+                    {{ settings.isBusy ? 'Speichert…' : 'Speichern' }}
                 </button>
             </div>
         </section>
-        <p v-if="errorMessage" class="error" role="alert">{{ errorMessage }}</p>
+        <ErrorMessage :message="settings.error" />
     </section>
 </template>
 
@@ -183,11 +167,6 @@ async function save() {
     height: 28px;
 }
 
-.muted {
-    font-size: 18px;
-    color: var(--muted);
-}
-
 .save-row {
     display: flex;
     justify-content: flex-end;
@@ -200,11 +179,5 @@ async function save() {
 .save-row .btn-save {
     flex: none;
     padding: 12px 24px;
-}
-
-.error {
-    font-size: 20px;
-    font-weight: 700;
-    color: var(--danger);
 }
 </style>

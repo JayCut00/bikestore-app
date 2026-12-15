@@ -39,6 +39,17 @@ class LoginRequest extends FormRequest
     }
 
     /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'email.*' => 'Bitte eine gültige E-Mail-Adresse eingeben.',
+            'password.required' => 'Bitte das Passwort eingeben.',
+        ];
+    }
+
+    /**
      * Log the user in with the web (session) guard, throttling failed attempts.
      *
      * @throws ValidationException

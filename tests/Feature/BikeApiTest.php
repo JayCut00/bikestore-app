@@ -66,6 +66,18 @@ class BikeApiTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors('wheel_size');
     }
 
+    public function test_impossible_frame_size_is_explained_in_german(): void
+    {
+        $bike = Bike::factory()->create();
+
+        $this->putJson(route('api.v1.bikes.update', $bike), [
+            'brand' => $bike->brand,
+            'type' => $bike->type->value,
+            'color' => $bike->color->value,
+            'frame_size' => 90,
+        ])->assertUnprocessable()->assertJsonValidationErrors(['frame_size' => 'Bitte eine Rahmengröße von 30 bis 70 cm eingeben']);
+    }
+
     public function test_repair_history_lists_all_tickets_of_the_bike_newest_first(): void
     {
         $bike = Bike::factory()->create();

@@ -32,7 +32,7 @@ class StoreApprovalRequestRequest extends FormRequest
             'reason' => ['required', 'string', 'max:1000'],
             // On the shared tablet people pick their name; with a personal login we know who it is.
             'proposed_by' => [
-                Rule::requiredIf($this->isSharedAccount()),
+                Rule::requiredIf($this->user()->role->isShared()),
                 'nullable',
                 'integer',
                 Rule::exists('users', 'id')->whereIn('role', Role::assignable()),
@@ -95,12 +95,7 @@ class StoreApprovalRequestRequest extends FormRequest
 
     public function proposer(): User
     {
-        return $this->isSharedAccount() ? User::findOrFail($this->integer('proposed_by')) : $this->user();
-    }
-
-    private function isSharedAccount(): bool
-    {
-        return $this->user()->role === Role::Workshop;
+        return $this->user()->role->isShared() ? User::findOrFail($this->integer('proposed_by')) : $this->user();
     }
 
     /**
