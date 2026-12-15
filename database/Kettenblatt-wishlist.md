@@ -65,7 +65,8 @@
 
 ### 3.4 Workshop board (tablet)
 - [ ] Readable from **2 metres**: text about 24px, task and promised time large.
-- [ ] 5 columns (Angenommen → In Arbeit → Teile → Freigabe → Fertig) that **fit without horizontal scrolling**. Vertical scrolling within a column is fine.
+- [ ] 5 columns (Angenommen → In Arbeit → Freigabe → Teile → Fertig) that **fit without horizontal scrolling**. Vertical scrolling within a column is fine.
+  - *Changed on 14 Dec 2026, approved by Jonas:* Freigabe now comes before Teile, because the customer approves before parts are ordered. This is the usual order, **not a fixed route**: statuses can follow each other in any order.
 - [ ] Column headers with counts and an **"X überfällig"** label.
 - [ ] Cards show the ticket number, colour dot + brand + customer surname, task, promised time (or "Teile ca. [date]") and mechanic.
 - [ ] **Overdue:** thick red border plus "Überfällig". Red is used only for real problems.

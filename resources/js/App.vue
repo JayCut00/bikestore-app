@@ -1,3 +1,35 @@
+<script setup>
+import { onMounted, ref } from 'vue';
+import { fetchCurrentUser, logout } from './Dashboard/api/authApi.js';
+import { onSessionExpired } from './Dashboard/api/http.js';
+import LoginView from './Dashboard/views/LoginView.vue';
+import WerkstattBoard from './Dashboard/views/WerkstattBoard.vue';
+
+// undefined = still checking the session, null = not logged in.
+const currentUser = ref(undefined);
+
+onSessionExpired(() => {
+    currentUser.value = null;
+});
+
+async function signOut() {
+    try {
+        await logout();
+    } finally {
+        currentUser.value = null;
+    }
+}
+
+onMounted(async () => {
+    try {
+        currentUser.value = await fetchCurrentUser();
+    } catch {
+        currentUser.value = null;
+    }
+});
+</script>
+
 <template>
-    <div></div>
+    <LoginView v-if="currentUser === null" @logged-in="currentUser = $event" />
+    <WerkstattBoard v-else-if="currentUser" :user="currentUser" @logout="signOut" />
 </template>

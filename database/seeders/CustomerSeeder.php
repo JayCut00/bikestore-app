@@ -9,7 +9,7 @@ use Illuminate\Database\Seeder;
 class CustomerSeeder extends Seeder
 {
     /**
-     * Seed customers, each having bought 0-3 bikes.
+     * Seed customers, each owning exactly one bike.
      */
     public function run(): void
     {
@@ -17,10 +17,7 @@ class CustomerSeeder extends Seeder
             ->count(20)
             ->create()
             ->each(function (Customer $customer): void {
-                Bike::factory()
-                    ->count(fake()->numberBetween(0, 3))
-                    ->sold($customer)
-                    ->create();
+                Bike::factory()->sold($customer)->create();
             });
     }
 }

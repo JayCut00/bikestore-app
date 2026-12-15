@@ -1,0 +1,40 @@
+<?php
+
+namespace App\Http\Resources;
+
+use App\Models\Ticket;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/**
+ * @mixin User
+ */
+class UserResource extends JsonResource
+{
+    /**
+     * Transform the resource into an array. Permissions are only included
+     * for the logged-in user, so the app can hide buttons they can't use.
+     *
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'role' => $this->role->value,
+            'can' => $this->when($request->user()?->is($this->resource), fn (): array => [
+                'create_tickets' => $this->resource->can('create', Ticket::class),
+                'edit_tickets' => $this->role->canCreateTickets(),
+                'change_status' => $this->role->canChangeStatus(),
+                'add_notes' => $this->role->canChangeStatus(),
+                'manage_statuses' => $this->role->canManageStatuses(),
+                'propose_extra_work' => $this->role->canProposeExtraWork(),
+                'review_extra_work' => $this->role->canReviewExtraWork(),
+                'adjust_agreed_work' => $this->role->canAdjustAgreedWork(),
+                'manage_price_list' => $this->role->canManagePriceList(),
+            ]),
+        ];
+    }
+}

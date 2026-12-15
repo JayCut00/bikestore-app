@@ -13,7 +13,12 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // The Vue app logs in with the session cookie (Sanctum SPA authentication).
+        $middleware->statefulApi();
+
+        // Customers answer through a secret personal link without a session to protect, and may
+        // leave the page open for hours; an expired token must not lose their answer.
+        $middleware->preventRequestForgery(except: ['auftrag/*']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
