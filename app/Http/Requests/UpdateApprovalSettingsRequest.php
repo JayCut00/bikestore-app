@@ -23,6 +23,7 @@ class UpdateApprovalSettingsRequest extends FormRequest
             'total_limit_cents' => ['required', 'integer', 'min:0', 'max:1000000'],
             'review_apprentice' => ['required', 'boolean'],
             'review_motor_or_battery' => ['required', 'boolean'],
+            'sms_parts_delay' => ['sometimes', 'boolean'],
         ];
     }
 

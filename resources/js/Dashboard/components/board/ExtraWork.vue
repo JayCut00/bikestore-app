@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import ExtraWorkModal from '../modals/ExtraWorkModal.vue';
 import { reviewProposal, withdrawProposal } from '../../api/approvalApi.js';
 import { formatCents } from '../../utils/priceUtils.js';
@@ -22,6 +22,9 @@ const errorMessage = ref('');
 const rejectNote = ref('');
 const isRejecting = ref(false);
 const isCopied = ref(false);
+
+/** How the customer is told automatically; empty when staff has to do it. */
+const linkChannels = computed(() => [props.ticket.customer.sms_opt_in && 'SMS', props.ticket.customer.email && 'E-Mail'].filter(Boolean).join(' und '));
 
 const hasOpenProposal = () => props.ticket.approval_requests.some((proposal) => ['in_review', 'sent'].includes(proposal.status));
 
@@ -116,7 +119,8 @@ async function copyLink() {
             </template>
 
             <template v-if="proposal.status === 'sent'">
-                <p class="reasons">Der Kunde wird noch nicht automatisch benachrichtigt. Bitte den Link selbst schicken:</p>
+                <p v-if="linkChannels" class="muted">Der Kunde bekommt diesen Link per {{ linkChannels }}:</p>
+                <p v-else class="reasons">Der Kunde hat keine E-Mail und möchte keine SMS. Bitte den Link selbst schicken:</p>
                 <div class="link-row">
                     <input :value="ticket.customer_url" readonly aria-label="Link für den Kunden" @focus="$event.target.select()" />
                     <button type="button" class="btn-cancel" @click="copyLink">{{ isCopied ? 'Kopiert' : 'Kopieren' }}</button>

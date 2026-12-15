@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 
 class UpdateCustomerRequest extends FormRequest
 {
@@ -23,6 +24,25 @@ class UpdateCustomerRequest extends FormRequest
     public function rules(): array
     {
         return StoreCustomerRequest::customerRules($this->route('customer'));
+    }
+
+    /**
+     * Fields that are not sent keep their value, so check what the customer ends up with.
+     *
+     * @return array<int, callable>
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                $customer = $this->route('customer');
+                StoreCustomerRequest::checkSmsNumber(
+                    $validator,
+                    $this->boolean('sms_opt_in', $customer->sms_opt_in),
+                    $this->input('phone', $customer->phone),
+                );
+            },
+        ];
     }
 
     /**

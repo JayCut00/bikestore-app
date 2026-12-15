@@ -4,7 +4,7 @@ import { fetchApprovalSettings, updateApprovalSettings } from '../../api/approva
 import { centsToInput, formatCents, inputToCents } from '../../utils/priceUtils.js';
 import { brandOf, ticketPageHash } from '../../utils/ticketUtils.js';
 
-/** Owner only: extra work waiting for his check, and the rules that decide what he gets to see. */
+/** Owner only: extra work waiting for his check, the rules that decide what he gets to see, and the parts delay SMS. */
 const props = defineProps({
     proposals: { type: Array, required: true },
     isOnline: { type: Boolean, required: true },
@@ -42,9 +42,10 @@ async function save() {
                 total_limit_cents: limits.value.total,
                 review_apprentice: form.value.review_apprentice,
                 review_motor_or_battery: form.value.review_motor_or_battery,
+                sms_parts_delay: form.value.sms_parts_delay,
             }),
         );
-        savedMessage.value = 'Gespeichert. Gilt für neue Vorschläge.';
+        savedMessage.value = 'Gespeichert. Regeln gelten für neue Vorschläge.';
     } catch (error) {
         errorMessage.value = error.message;
     } finally {
@@ -87,10 +88,12 @@ async function save() {
             <label class="check"><input v-model="form.review_apprentice" type="checkbox" /> Von Azubi erfasst</label>
             <label class="check"><input v-model="form.review_motor_or_battery" type="checkbox" /> E-Bike-Motor oder Akku</label>
             <p class="muted">Arbeiten, die nicht in der Preisliste stehen, kommen immer zuerst zu dir.</p>
+            <h2>SMS an Kunden</h2>
+            <label class="check"><input v-model="form.sms_parts_delay" type="checkbox" /> Bescheid geben, wenn Teile länger als 3 Tage dauern</label>
             <div class="save-row">
                 <span v-if="savedMessage">{{ savedMessage }}</span>
                 <button type="button" class="btn-save" :disabled="!isOnline || isSaving || limits.part === null || limits.total === null" @click="save">
-                    {{ isSaving ? 'Speichert…' : 'Regeln speichern' }}
+                    {{ isSaving ? 'Speichert…' : 'Speichern' }}
                 </button>
             </div>
         </section>

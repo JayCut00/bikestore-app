@@ -36,7 +36,7 @@ const isCreatingCustomer = ref(false);
 const localError = ref('');
 
 function emptyCustomer() {
-    return { first_name: '', last_name: '', email: '', phone: '' };
+    return { first_name: '', last_name: '', email: '', phone: '', sms_opt_in: false };
 }
 
 function emptyBike() {

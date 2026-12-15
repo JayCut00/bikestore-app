@@ -15,6 +15,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // The Vue app logs in with the session cookie (Sanctum SPA authentication).
         $middleware->statefulApi();
+        // The login form is part of the Vue app on the home page.
+        $middleware->redirectGuestsTo('/');
 
         // Customers answer through a secret personal link without a session to protect, and may
         // leave the page open for hours; an expired token must not lose their answer.

@@ -21,6 +21,7 @@ class ApprovalSettingsResource extends JsonResource
             'total_limit_cents' => $this->total_limit_cents,
             'review_apprentice' => $this->review_apprentice,
             'review_motor_or_battery' => $this->review_motor_or_battery,
+            'sms_parts_delay' => $this->sms_parts_delay,
         ];
     }
 }

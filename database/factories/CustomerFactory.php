@@ -42,6 +42,14 @@ class CustomerFactory extends Factory
     }
 
     /**
+     * Indicate that the customer asked for SMS.
+     */
+    public function wantsSms(): static
+    {
+        return $this->state(['phone' => '0171 5551234', 'sms_opt_in' => true]);
+    }
+
+    /**
      * Build a realistic, unique email address from the customer's name.
      */
     private function emailFromName(string $firstName, string $lastName): string

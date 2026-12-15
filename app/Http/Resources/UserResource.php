@@ -27,6 +27,7 @@ class UserResource extends JsonResource
             'can' => $this->when($request->user()?->is($this->resource), fn (): array => [
                 'create_tickets' => $this->resource->can('create', Ticket::class),
                 'edit_tickets' => $this->role->canCreateTickets(),
+                'manage_customers' => $this->role->canManageCustomers(),
                 'change_status' => $this->role->canChangeStatus(),
                 'add_notes' => $this->role->canChangeStatus(),
                 'manage_statuses' => $this->role->canManageStatuses(),

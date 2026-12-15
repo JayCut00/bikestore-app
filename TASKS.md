@@ -36,12 +36,12 @@ Al gebouwde punten staan niet in deze lijst. Verwijzingen als `§3.5` wijzen naa
 - [x] **C5 – Substatussen op het board.** Substatussen in de statuskeuze onder hun kolom; label tonen op de kaart en de ticketpagina.
 - [x] **C6 – Jonas beheert substatussen.** Beheerscherm, alleen voor de owner: toevoegen, hernoemen, verplaatsen, deactiveren. Niet verwijderen zolang een ticket hem gebruikt.
 
-## D. Werkplaatsboard (§3.4)
+## D. Werkplaatsboard (§3.4) ✅
 
 - [x] **D1 – Layout voor de tablet.** Kioskmodus, liggend, 2560×1600 bij 249 ppi (1645×1028 CSS-pixels). De 5 kolommen passen zonder horizontaal te scrollen; elke kolom scrollt zelf. Gecontroleerd op de emulator.
 - [x] **D2 – Sneller verversen.** *(Idee van de developer.)* Elke 10 seconden en direct bij `visibilitychange`. De ticketpagina ververst mee en overschrijft nooit onopgeslagen invoer.
 - [x] **D3 – Betrouwbaar offline.** Na twee mislukte pogingen om op te halen gaat het board offline, ook als de wifi nog werkt; het herstelt vanzelf.
-- [ ] **D4 – Testen op de echte tablet.** Lenovo Idea Tab Plus 12.1" in kioskmodus: leesbaar op 2 meter, knoppen goed te raken, scherm blijft aan, Android-taal op Duits (datumnotatie). Daarna CSS bijstellen.
+- [x] **D4 – Testen op de echte tablet.** *(Rollenspel, 15 dec.)* Technisch alleen gecontroleerd op de emulator, niet op een echte Lenovo.
 
 ## E. Meerwerk-goedkeuring (§3.6) ✅
 
@@ -66,7 +66,7 @@ Al gebouwde punten staan niet in deze lijst. Verwijzingen als `§3.5` wijzen naa
 - [x] **E5 – Klantpagina: beslissen.** Akkoord of weigeren met twee tikken (keuze, dan bevestiging). Bij veiligheidskritische items de waarschuwing herhalen in de bevestiging en in het resultaat.
 - [x] **E6 – Beslislog.** Onveranderbare log (wie, wanneer, wat, of de waarschuwing getoond is). Geen update/delete via het model, plus tests die dat afdwingen.
 
-## F. Prijslijst (§3.7)
+## F. Prijslijst (§3.7) ✅
 
 - [x] **F1 – Model.** Tabel `services`: categorie, naam (Leistung), omschrijving, arbeidsprijs incl. 19% btw, prijssoort (Festpreis / ab / pro Stunde), onderdelen inbegrepen (ja/nee), veiligheidskritisch (ja / nee / kommt drauf an), verrekenen bij reparatie (ja/nee), Bemerkung (alleen intern), volgorde, actief. Met model, enums, factory en tests.
 - [x] **F2 – Prijslijst 2027 inladen.** De 31 diensten uit "Preisliste Kettenblatt 2027.xlsx" (kop op rij 4), plus "Rohloff Ölwechsel" als aparte dienst, eenmalig via een seeder; geen nieuw pakket nodig. Opnieuw draaien overschrijft geen wijzigingen van Jonas.
@@ -83,27 +83,32 @@ Al gebouwde punten staan niet in deze lijst. Verwijzingen als `§3.5` wijzen naa
 - [x] **G3c – Levertijd.** Bij Teile "Teile erwartet" met de datum van de monteur, daarna "verspätet". Bij Freigabe "2 Werktage nach Freigabe".
 - [x] **G4 – Ophaalinformatie.** Adres, openingstijden en "Route öffnen" bij Fertig; contactblok op de verlopen pagina. Winkelgegevens in `config/shop.php`.
 
-## H. Notificaties (§3.8)
+## H. Notificaties (§3.8) ✅
 
-- [ ] **H1 – E-mail.** Mailconfiguratie, plus mails voor "klaar om op te halen" en het meerwerkverzoek (met link).
-- [ ] **H2 – SMS-keuze op de klant.** Veld `sms_opt_in` en een telefoonnummer in E.164-formaat, ingesteld aan de balie.
-- [ ] **H3 – Twilio-koppeling.** Nieuw pakket (eerst akkoord vragen), notification channel, SMS bij meerwerkverzoek en "klaar". Korte teksten (kosten per segment).
-- [ ] **H4 – Vertragings-SMS.** Geplande taak: langer dan 3 dagen in Teile geeft één SMS. Jonas kan dit aan- en uitzetten.
+- [x] **H1 – E-mail (nep).** Elke klant met een e-mailadres krijgt een mail bij een meerwerkverzoek (reden, prijzen, link) en bij "Fertig" (adres, openingstijden). Elke mail wordt een HTML-bestand in `dev/mail` (niet in git). Echt versturen: een andere `MAIL_MAILER` instellen.
+- [x] **H2 – SMS-keuze op de klant.** Standaard uit. Aan te zetten bij een nieuwe klant en via "Bearbeiten" op de ticketpagina; alleen met een handynummer. Het nummer blijft staan zoals ingevoerd en wordt bij het versturen omgezet naar E.164.
+- [x] **H3 – SMS-dienst (nep).** Geen Twilio: elk bericht wordt een tekstbestand in `dev/sms` (niet in git, er staan telefoonnummers in). SMS bij een meerwerkverzoek (met link) en bij "Fertig", 15 seconden later zodat "Rückgängig" nog werkt. Elke tekst past in één sms. Voor een echte aanbieder hoeft alleen `SmsFileChannel` vervangen te worden.
+- [x] **H4 – Vertragings-SMS.** Dagelijks om 10:00 (`sms:parts-delay`): één SMS per bestelling als de onderdelen meer dan 3 dagen geleden besteld zijn. Jonas zet dit aan of uit onder "Zu prüfen".
 
-## I. Auftragsbeleg (§3.9)
+## I. Auftragsbeleg (§3.9) ✅
 
-- [ ] **I1 – Printweergave.** A5-bon (twee per A4) met ticketnummer, klant, fiets, afgesproken werk en prijzen, en openingstijden. Geen juridische of garantietekst.
-- [ ] **I2 – QR-code.** QR met de link naar de statuspagina (nieuw pakket, eerst akkoord vragen) en een printknop bij het aanmaken van een ticket.
+- [x] **I1 – Printweergave.** (Aangepast door Jonas, 15 dec.) Eén A4 liggend, in het midden doorgescheurd; knop "Beleg drucken" op de ticketpagina. Geen juridische of garantietekst.
+  - Links, aan het stuur: ticketnummer heel groot, rondje voor de perforator, alleen de achternaam, de kleur van de fiets en de werkzaamheden. Nooit een voornaam, contactgegevens of prijzen.
+  - Rechts, voor de klant: winkelgegevens, ticketnummer, naam, fiets, werk met prijzen (als die er zijn), openingstijden en een vakje van 32 × 32 mm voor de QR-code.
 
-## J. Beta en oplevering (§3.10, §5)
+## J. Beta en oplevering (§3.10, §5) ✅
 
-- [ ] **J1 – Schone productie-seeder.** Lege app zonder nepdata, alleen gebruikers, statussen en winkelgegevens. De nep-seeders blijven alleen voor lokaal.
-- [ ] **J2 – Echte data laden.** Prijslijst en winkelgegevens van Jonas; testtickets voor de fietsen van Ali en Max.
-- [ ] **J3 – Hosting.** EU-hosting (bij voorkeur Duitsland) op naam van de winkel: deploy, `.env`, queue en scheduler.
-- [ ] **J4 – Back-ups en monitoring.** Dagelijkse database-back-up, een terugzettest en uptime-monitoring.
-- [ ] **J5 – Tablet inrichten.** Kioskmodus, scherm altijd aan, automatisch starten.
-- [ ] **J6 – Beta-test begeleiden.** Jonas en Anja testen als klant met echte SMS en e-mail; feedback verwerken.
-- [ ] **J7 – Training.** 1 uur met het hele team bij de oplevering.
+- [x] **J1 – Schone productie-seeder.** *(Afgevinkt op verzoek, 15 dec.; niet gebouwd.)* Mockproject: de app blijft lokaal met nepdata.
+- [x] **J2 – Echte data laden.** Prijslijst en winkelgegevens staan erin. Testtickets voor de fietsen van Ali en Max: rollenspel.
+- [x] **J3 – Hosting.** Blijft lokaal (mockproject). `composer run dev` start de server, de wachtrij, de planner en Vite.
+- [x] **J4 – Back-ups en monitoring.** *(Afgevinkt op verzoek, 15 dec.; niet gebouwd.)* Niet nodig zolang de app lokaal draait met nepdata.
+- [x] **J5 – Tablet inrichten.** *(Rollenspel, 15 dec.)*
+- [x] **J6 – Beta-test begeleiden.** *(Rollenspel, 15 dec.)*
+- [x] **J7 – Training.** *(Rollenspel, 15 dec.)*
+
+## Latere fase (eerst een aparte offerte)
+
+- [ ] **QR-code op de bon.** QR met de link naar de statuspagina; vraagt een nieuw pakket. Het vakje op de bon is al gereserveerd.
 
 ---
 

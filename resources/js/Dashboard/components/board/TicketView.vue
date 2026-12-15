@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import BikeEditModal from '../customers/BikeEditModal.vue';
+import CustomerEditModal from '../customers/CustomerEditModal.vue';
 import StatusIcon from './StatusIcon.vue';
 import AgreedWork from './AgreedWork.vue';
 import ExtraWork from './ExtraWork.vue';
@@ -37,6 +38,7 @@ const saveError = ref('');
 const savedMessage = ref('');
 const bikeOptions = ref(null);
 const isEditingBike = ref(false);
+const isEditingCustomer = ref(false);
 // Someone else changed this ticket while the form has unsaved input.
 const isOutdated = ref(false);
 // Counts loads and saves; background answers from before the newest one are ignored.
@@ -98,7 +100,7 @@ function editableState(someTicket) {
 
 /** Picks up changes from other devices without ever overwriting unsaved input. */
 async function refreshInBackground() {
-    if (!ticket.value || isSaving.value || isEditingBike.value) {
+    if (!ticket.value || isSaving.value || isEditingBike.value || isEditingCustomer.value) {
         return;
     }
     const changeBefore = latestChange;
@@ -108,7 +110,7 @@ async function refreshInBackground() {
     } catch {
         return; // The board itself reports connection problems.
     }
-    if (changeBefore !== latestChange || isSaving.value || isEditingBike.value) {
+    if (changeBefore !== latestChange || isSaving.value || isEditingBike.value || isEditingCustomer.value) {
         return;
     }
     if (isDirty.value) {
@@ -173,6 +175,12 @@ function onBikeSaved(bike) {
     ticket.value = { ...ticket.value, bike };
     isEditingBike.value = false;
 }
+
+function onCustomerSaved(customer) {
+    ticket.value = { ...ticket.value, customer };
+    isEditingCustomer.value = false;
+    emit('changed');
+}
 </script>
 
 <template>
@@ -184,6 +192,8 @@ function onBikeSaved(bike) {
                 <span class="status-badge" :class="`status-${ticket.status}`">{{ STATUS_LABELS[ticket.status] }}<template v-if="ticket.custom_status"> · {{ ticket.custom_status.label }}</template></span>
                 <span v-if="ticket.is_diagnosis" class="status-badge diagnosis">Diagnose</span>
                 <span v-if="overdue" class="overdue-tag">Überfällig</span>
+                <!-- Same tab: the tablet runs in kiosk mode and has no tabs. -->
+                <a class="btn-back btn-slip" :href="`/tickets/${ticket.number}/beleg`">Beleg drucken</a>
                 <button
                     v-if="user.can.change_status && ticket.status !== 'abgeholt'"
                     type="button"
@@ -209,11 +219,17 @@ function onBikeSaved(bike) {
                 <!-- Customer and bike -->
                 <section class="panel">
                     <h2>Kunde</h2>
-                    <p class="big">{{ ticket.customer.name }}</p>
+                    <div class="bike-line">
+                        <span class="big">{{ ticket.customer.name }}</span>
+                        <button v-if="user.can.manage_customers" type="button" class="btn-cancel btn-small" @click="isEditingCustomer = true">
+                            Bearbeiten
+                        </button>
+                    </div>
                     <p v-if="ticket.customer.phone">
                         <a :href="`tel:${ticket.customer.phone}`">{{ ticket.customer.phone }}</a>
                     </p>
                     <p v-if="ticket.customer.email">{{ ticket.customer.email }}</p>
+                    <p class="muted">{{ ticket.customer.sms_opt_in ? 'Bekommt SMS' : 'Möchte keine SMS' }}</p>
 
                     <h2>Fahrrad</h2>
                     <div class="bike-line">
@@ -293,6 +309,12 @@ function onBikeSaved(bike) {
             </div>
         </div>
 
+        <CustomerEditModal
+            :customer="isEditingCustomer ? ticket.customer : null"
+            :is-online="isOnline"
+            @close="isEditingCustomer = false"
+            @saved="onCustomerSaved"
+        />
         <BikeEditModal
             v-if="bikeOptions"
             :bike="isEditingBike ? ticket.bike : null"
@@ -332,8 +354,10 @@ function onBikeSaved(bike) {
     cursor: pointer;
 }
 
-.btn-status {
+.btn-slip {
     margin-left: auto;
+    color: inherit;
+    text-decoration: none;
 }
 
 .btn-status svg {

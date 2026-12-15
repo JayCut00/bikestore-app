@@ -9,14 +9,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
 /**
- * The owner's rules for when he checks extra work before the customer sees it.
+ * The owner's settings: when he checks extra work before the customer sees it, and the parts delay SMS.
  */
 class ApprovalSettings extends Model
 {
     /**
      * @var list<string>
      */
-    protected $fillable = ['part_limit_cents', 'total_limit_cents', 'review_apprentice', 'review_motor_or_battery'];
+    protected $fillable = ['part_limit_cents', 'total_limit_cents', 'review_apprentice', 'review_motor_or_battery', 'sms_parts_delay'];
 
     /**
      * Rules agreed on 15 Dec 2026, used until the owner saves his own.
@@ -28,6 +28,7 @@ class ApprovalSettings extends Model
         'total_limit_cents' => 15000,
         'review_apprentice' => true,
         'review_motor_or_battery' => true,
+        'sms_parts_delay' => true,
     ];
 
     /**
@@ -40,6 +41,7 @@ class ApprovalSettings extends Model
             'total_limit_cents' => 'integer',
             'review_apprentice' => 'boolean',
             'review_motor_or_battery' => 'boolean',
+            'sms_parts_delay' => 'boolean',
         ];
     }
 

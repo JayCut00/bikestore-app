@@ -5,8 +5,10 @@ const BASE_URL = '/api/v1';
 /** Customers (with bikes) matching name, email, phone or frame number; max 20. */
 export const searchCustomers = (term) => request('GET', `${BASE_URL}/customers?search=${encodeURIComponent(term)}`);
 
-/** @param {{first_name, last_name, email?, phone?, bike?: {brand, type, color, model?}}} customer */
+/** @param {{first_name, last_name, email?, phone?, sms_opt_in?, bike?: {brand, type, color, model?}}} customer */
 export const createCustomer = (customer) => request('POST', `${BASE_URL}/customers`, customer);
+
+export const updateCustomer = (customerId, customer) => request('PUT', `${BASE_URL}/customers/${customerId}`, customer);
 
 export const addBike = (customerId, bike) => request('POST', `${BASE_URL}/customers/${customerId}/bikes`, bike);
 

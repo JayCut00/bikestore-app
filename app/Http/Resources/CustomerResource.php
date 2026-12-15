@@ -26,6 +26,7 @@ class CustomerResource extends JsonResource
             'short_name' => mb_substr($this->first_name, 0, 1).". {$this->last_name}",
             'email' => $this->email,
             'phone' => $this->phone,
+            'sms_opt_in' => $this->sms_opt_in,
             'street' => $this->street,
             'postal_code' => $this->postal_code,
             'city' => $this->city,

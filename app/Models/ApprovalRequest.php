@@ -5,6 +5,7 @@ namespace App\Models;
 use App\ApprovalEvent;
 use App\ApprovalItemType;
 use App\ApprovalStatus;
+use App\Notifications\ExtraWorkRequested;
 use App\ReviewReason;
 use App\TicketStatus;
 use Illuminate\Database\Eloquent\Builder;
@@ -164,6 +165,7 @@ class ApprovalRequest extends Model
         $ticket->save();
 
         $this->log(ApprovalEvent::Sent, $actorName, $user);
+        $ticket->customer->notify(new ExtraWorkRequested($this));
     }
 
     /**

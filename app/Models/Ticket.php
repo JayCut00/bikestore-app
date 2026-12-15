@@ -35,6 +35,9 @@ class Ticket extends Model
     /** Days after pickup that the customer's personal link keeps working. */
     public const CUSTOMER_LINK_DAYS = 30;
 
+    /** Waiting longer than this for parts counts as a delay. */
+    public const PARTS_DELAY_DAYS = 3;
+
     /**
      * @var list<string>
      */
@@ -73,6 +76,7 @@ class Ticket extends Model
             'due_at' => 'datetime',
             'parts_days' => 'integer',
             'parts_eta' => 'date',
+            'parts_delay_sms_at' => 'datetime',
             'closed_at' => 'datetime',
         ];
     }
@@ -114,6 +118,17 @@ class Ticket extends Model
     public function scopeOnBoard(Builder $query): void
     {
         $query->where('status', '!=', TicketStatus::Abgeholt);
+    }
+
+    /**
+     * Waiting for parts for more than 3 days, counted from the day they were ordered.
+     *
+     * @param  Builder<Ticket>  $query
+     */
+    public function scopeDelayedByParts(Builder $query): void
+    {
+        $query->where('status', TicketStatus::Teile)
+            ->whereRaw("date(parts_eta, '-' || parts_days || ' days') < ?", [today()->subDays(self::PARTS_DELAY_DAYS)->toDateString()]);
     }
 
     /**

@@ -47,6 +47,20 @@ return [
             'report' => false,
         ],
 
+        // The stand-in for an SMS provider writes its messages here.
+        'sms' => [
+            'driver' => 'local',
+            'root' => base_path('dev/sms'),
+            'throw' => true,
+        ],
+
+        // The same for email, with MAIL_MAILER=file.
+        'mail' => [
+            'driver' => 'local',
+            'root' => base_path('dev/mail'),
+            'throw' => true,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

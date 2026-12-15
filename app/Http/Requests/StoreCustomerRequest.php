@@ -6,6 +6,7 @@ use App\Models\Customer;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class StoreCustomerRequest extends FormRequest
 {
@@ -32,7 +33,7 @@ class StoreCustomerRequest extends FormRequest
     }
 
     /**
-     * Name plus email or phone: without email the customer is reached by SMS.
+     * Name plus email or phone.
      *
      * @return array<string, array<mixed>>
      */
@@ -43,10 +44,31 @@ class StoreCustomerRequest extends FormRequest
             'last_name' => ['required', 'string', 'max:100'],
             'email' => ['nullable', 'required_without:phone', 'email', 'max:255', Rule::unique('customers', 'email')->ignore($ignoreCustomer)],
             'phone' => ['nullable', 'required_without:email', 'string', 'max:30'],
+            'sms_opt_in' => ['sometimes', 'boolean'],
             'street' => ['nullable', 'string', 'max:255'],
             'postal_code' => ['nullable', 'string', 'max:10'],
             'city' => ['nullable', 'string', 'max:100'],
         ];
+    }
+
+    /**
+     * @return array<int, callable>
+     */
+    public function after(): array
+    {
+        return [
+            fn (Validator $validator) => self::checkSmsNumber($validator, $this->boolean('sms_opt_in'), $this->input('phone')),
+        ];
+    }
+
+    /**
+     * Whoever wants SMS needs a number that can receive them.
+     */
+    public static function checkSmsNumber(Validator $validator, bool $wantsSms, mixed $phone): void
+    {
+        if ($wantsSms && ! $validator->errors()->has('phone') && Customer::toMobileNumber($phone) === null) {
+            $validator->errors()->add('phone', 'Für SMS bitte eine gültige Handynummer eingeben.');
+        }
     }
 
     /**

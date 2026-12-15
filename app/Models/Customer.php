@@ -8,11 +8,12 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Notifications\Notifiable;
 
 class Customer extends Model
 {
     /** @use HasFactory<CustomerFactory> */
-    use HasFactory;
+    use HasFactory, Notifiable;
 
     /**
      * @var list<string>
@@ -22,10 +23,46 @@ class Customer extends Model
         'last_name',
         'email',
         'phone',
+        'sms_opt_in',
         'street',
         'postal_code',
         'city',
     ];
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'sms_opt_in' => false,
+    ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'sms_opt_in' => 'boolean',
+        ];
+    }
+
+    public function mobileNumber(): ?string
+    {
+        return self::toMobileNumber($this->phone);
+    }
+
+    /**
+     * A phone number as written down at the counter, in the international form SMS needs
+     * ("0170 1234567" becomes "+491701234567"). Null when it cannot receive SMS, like a German landline.
+     */
+    public static function toMobileNumber(?string $phone): ?string
+    {
+        $number = preg_replace('/[^\d+]/', '', str_replace('(0)', '', $phone ?? ''));
+        $number = preg_replace(['/^00/', '/^0/'], ['+', '+49'], $number);
+        $pattern = str_starts_with($number, '+49') ? '/^\+491[567]\d{8,9}$/' : '/^\+[1-9]\d{7,14}$/';
+
+        return preg_match($pattern, $number) ? $number : null;
+    }
 
     /**
      * Search by name, email, phone or a bike's frame number. Every word must match somewhere,

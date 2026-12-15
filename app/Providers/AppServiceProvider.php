@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use App\Notifications\MailFileTransport;
+use Illuminate\Foundation\DevCommands;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,6 +22,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        Mail::extend('file', fn (): MailFileTransport => new MailFileTransport);
+
+        // Runs along with "composer run dev", next to the queue that sends the messages.
+        DevCommands::artisan('schedule:work', 'scheduler');
     }
 }

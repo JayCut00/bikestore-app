@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\ChangeTicketStatusRequest;
 use App\Http\Resources\TicketResource;
 use App\Models\Ticket;
+use App\Notifications\BikeReady;
 use App\TicketStatus;
 
 class TicketStatusController extends Controller
@@ -24,6 +25,7 @@ class TicketStatusController extends Controller
             $ticket->parts_days = $partsDays;
             $ticket->parts_eta = today()->addDays($partsDays);
             $ticket->due_at = null;
+            $ticket->parts_delay_sms_at = null;
         } elseif ($request->changesColumn() && $request->filled('due_at')) {
             $ticket->due_at = $request->date('due_at');
         }
@@ -34,6 +36,10 @@ class TicketStatusController extends Controller
         $ticket->status_changed_by = $request->integer('changed_by');
         $ticket->closed_at = $newStatus === TicketStatus::Abgeholt ? now() : null;
         $ticket->save();
+
+        if ($ticket->wasChanged('status') && $newStatus === TicketStatus::Fertig) {
+            $ticket->customer->notify(new BikeReady($ticket, $ticket->statusChanges()->max('id')));
+        }
 
         return new TicketResource($ticket->load(Ticket::BOARD_RELATIONS));
     }
