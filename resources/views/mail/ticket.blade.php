@@ -11,9 +11,9 @@
 <body style="margin:0;padding:0;background:#F4F1EA;color:#2B2B2B;font-family:Arial,Helvetica,sans-serif;font-size:17px;line-height:1.5">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
         <tr>
-            <td style="background:#1F4E5A;border-bottom:4px solid #E8772E;padding:18px 20px;color:#FFFFFF" align="center">
-                <strong style="font-size:22px">{{ config('shop.name') }}</strong><br>
-                <span style="font-size:15px">{{ config('shop.subtitle') }}</span>
+            <td style="background:#1F4E5A;border-bottom:4px solid #E8772E;padding:10px 20px;color:#FFFFFF" align="center">
+                {{-- PNG: mail programs do not show SVG. The alt text stays readable when images are blocked. --}}
+                <img src="{{ asset('icons/kettenblatt-logo-dark.png') }}" alt="{{ config('shop.name') }}" width="300" height="80" style="display:block;border:0;color:#FFFFFF;font-size:22px;font-weight:bold">
             </td>
         </tr>
         <tr>

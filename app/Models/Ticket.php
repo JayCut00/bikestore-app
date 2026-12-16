@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
@@ -23,14 +24,14 @@ class Ticket extends Model
      *
      * @var list<string>
      */
-    public const BOARD_RELATIONS = ['customer', 'bike', 'mechanic', 'statusChangedBy', 'customStatus', 'items.service'];
+    public const BOARD_RELATIONS = ['customer', 'bike', 'mechanic', 'statusChangedBy', 'customStatus', 'items.service', 'latestApprovalRequest', 'statusChanges'];
 
     /**
-     * Relations the ticket page needs: everything on the board plus who last edited it and the notes.
+     * Relations the ticket page needs: everything on the board plus who last edited it, the notes and the status history.
      *
      * @var list<string>
      */
-    public const DETAIL_RELATIONS = [...self::BOARD_RELATIONS, 'updatedBy', 'notes.author', 'approvalRequests.items', 'approvalRequests.proposer'];
+    public const DETAIL_RELATIONS = [...self::BOARD_RELATIONS, 'updatedBy', 'notes.author', 'approvalRequests.items', 'approvalRequests.proposer', 'statusHistory.changedBy'];
 
     /** Days after pickup that the customer's personal link keeps working. */
     public const CUSTOMER_LINK_DAYS = 30;
@@ -229,17 +230,46 @@ class Ticket extends Model
         return $this->hasMany(ApprovalRequest::class)->latest('id');
     }
 
-    private function recordStatus(): void
+    /**
+     * @return HasOne<ApprovalRequest, $this>
+     */
+    public function latestApprovalRequest(): HasOne
     {
-        $this->statusChanges()->create(['status' => $this->status, 'changed_at' => now()]);
+        return $this->hasOne(ApprovalRequest::class)->latestOfMany();
     }
 
     /**
-     * After an undo: drops the mistake and its correction, so the customer never sees either.
+     * The last proposed extra work when the customer answered it; null once there is a newer proposal
+     * or staff moved the ticket on. The step back that the answer itself causes has no staff member.
+     */
+    public function answeredByCustomer(): ?ApprovalRequest
+    {
+        $latest = $this->latestApprovalRequest;
+
+        if (! in_array($latest?->status, [ApprovalStatus::Approved, ApprovalStatus::Declined], true)) {
+            return null;
+        }
+        $isMovedOn = $this->statusChanges->contains(
+            fn (TicketStatusChange $change): bool => $change->changed_by !== null && $change->changed_at?->gt($latest->decided_at),
+        );
+
+        return $isMovedOn ? null : $latest;
+    }
+
+    private function recordStatus(): void
+    {
+        $this->statusChanges()->create(['status' => $this->status, 'changed_at' => now(), 'changed_by' => $this->status_changed_by]);
+    }
+
+    /**
+     * After an undo: marks the mistake as undone and drops the step back, which only repeats the
+     * status before it. The customer never sees either.
      */
     public function forgetUndoneStatus(): void
     {
-        $this->statusChanges()->reorder('id', 'desc')->limit(2)->get()->each->delete();
+        [$stepBack, $mistake] = $this->statusChanges()->reorder('id', 'desc')->limit(2)->get()->pad(2, null);
+        $stepBack?->delete();
+        $mistake?->update(['undone_at' => now()]);
     }
 
     /**
@@ -261,14 +291,16 @@ class Ticket extends Model
         $steps[array_key_last($steps)]['status'] = $current;
 
         $reached = [];
-        foreach ($steps as $step) {
+        foreach ($steps as $index => $step) {
             $previous = end($reached) ?: null;
             // "Fertig" or "Abgeholt" that was taken back never really happened.
             while ($previous && $previous['status']->isFinal() && ! ($previous['status'] === TicketStatus::Fertig && $step['status'] === TicketStatus::Abgeholt)) {
                 array_pop($reached);
                 $previous = end($reached) ?: null;
             }
-            if ($previous && $previous['status'] === $step['status']) {
+            // Back to "Angenommen" in between, like after an answer, is no progress for the customer.
+            $isStepBack = $previous && $step['status'] === TicketStatus::Angenommen && $index !== array_key_last($steps);
+            if ($isStepBack || ($previous && $previous['status'] === $step['status'])) {
                 continue;
             }
             $reached[] = $step;
@@ -289,6 +321,22 @@ class Ticket extends Model
             ...array_map(fn (array $step, int $index): array => [...$step, 'state' => $index === $last ? 'current' : 'done'], $reached, array_keys($reached)),
             ...array_map(fn (TicketStatus $status): array => ['status' => $status, 'date' => null, 'state' => 'next'], $ahead),
         ];
+    }
+
+    /**
+     * While waiting for parts: ready one workday after the expected delivery. Null once the delivery is late.
+     */
+    public function readyAfterParts(): ?Carbon
+    {
+        if ($this->status !== TicketStatus::Teile || ! $this->parts_eta || $this->parts_eta->isBefore(today())) {
+            return null;
+        }
+        $day = $this->parts_eta->copy()->addDay();
+        while (! in_array($day->dayOfWeek, config('shop.workdays'), true)) {
+            $day->addDay();
+        }
+
+        return $day;
     }
 
     /**
@@ -340,9 +388,21 @@ class Ticket extends Model
     }
 
     /**
+     * Steps that count, for everything the customer sees or is told.
+     *
      * @return HasMany<TicketStatusChange, $this>
      */
     public function statusChanges(): HasMany
+    {
+        return $this->statusHistory()->whereNull('undone_at');
+    }
+
+    /**
+     * Every step including undone ones, for staff only.
+     *
+     * @return HasMany<TicketStatusChange, $this>
+     */
+    public function statusHistory(): HasMany
     {
         return $this->hasMany(TicketStatusChange::class)->orderBy('id');
     }

@@ -7,6 +7,7 @@ use App\Http\Requests\StoreTicketRequest;
 use App\Http\Requests\UpdateTicketRequest;
 use App\Http\Resources\TicketResource;
 use App\Models\Ticket;
+use App\Notifications\TicketCreated;
 use App\TicketStatus;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
@@ -30,7 +31,7 @@ class TicketController extends Controller
     }
 
     /**
-     * Open a new ticket; it always starts as "angenommen".
+     * Open a new ticket; it always starts as "angenommen". The customer gets the personal link.
      */
     public function store(StoreTicketRequest $request): TicketResource
     {
@@ -39,6 +40,7 @@ class TicketController extends Controller
             'status' => TicketStatus::Angenommen,
             'updated_by' => $request->user()->id,
         ]);
+        $ticket->customer->notify(new TicketCreated($ticket));
 
         return new TicketResource($ticket->load(Ticket::BOARD_RELATIONS));
     }

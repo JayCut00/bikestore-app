@@ -22,9 +22,12 @@ class LoginController extends Controller
         return new UserResource($request->user());
     }
 
+    /**
+     * Log out on this device only: logout() would also end "Angemeldet bleiben" on all the others.
+     */
     public function destroy(Request $request): Response
     {
-        Auth::guard('web')->logout();
+        Auth::guard('web')->logoutCurrentDevice();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 

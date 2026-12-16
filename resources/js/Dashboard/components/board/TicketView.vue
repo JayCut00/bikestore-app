@@ -3,9 +3,11 @@ import { computed, ref, watch } from 'vue';
 import AgreedWork from './AgreedWork.vue';
 import BikeEditModal from '../customers/BikeEditModal.vue';
 import CustomerEditModal from '../customers/CustomerEditModal.vue';
+import CustomerAnswerDot from './CustomerAnswerDot.vue';
 import ErrorMessage from '../feedback/ErrorMessage.vue';
 import ExtraWork from './ExtraWork.vue';
 import MechanicSelect from './MechanicSelect.vue';
+import StatusHistory from './StatusHistory.vue';
 import StatusIcon from './StatusIcon.vue';
 import TicketNotes from './TicketNotes.vue';
 import { fetchBikeOptions } from '../../api/customerApi.js';
@@ -14,7 +16,7 @@ import { useAction } from '../../composables/useAction.js';
 import { useBoard } from '../../composables/useBoard.js';
 import { useForm } from '../../composables/useForm.js';
 import { emptyTicketDetails } from '../../utils/forms.js';
-import { STATUS_LABELS, formatDue, formatEta, formatTimestamp, goToBoard, isOverdue } from '../../utils/ticketUtils.js';
+import { STATUS_LABELS, formatDue, formatTimestamp, goToBoard, isOverdue } from '../../utils/ticketUtils.js';
 
 /**
  * The ticket page: details, editing, the bike with its repair history, and internal notes.
@@ -39,6 +41,7 @@ const isSaved = ref(false);
 const bikeOptions = ref(null);
 const isEditingBike = ref(false);
 const isEditingCustomer = ref(false);
+const isHistoryOpen = ref(false);
 // Someone else changed this ticket while the form has unsaved input.
 const isOutdated = ref(false);
 // Counts loads and saves; background answers from before the newest one are ignored.
@@ -47,6 +50,14 @@ let latestChange = 0;
 const canEdit = user.can.edit_tickets;
 const isWaitingForParts = computed(() => ticket.value?.status === 'teile');
 const overdue = computed(() => ticket.value && isOverdue(ticket.value, now.value));
+// The customer's answer is the last thing that happened; afterwards the staff member shows again.
+const isAnswerLatest = computed(
+    () => Boolean(ticket.value?.customer_answer) && ticket.value.updated_at <= ticket.value.customer_answer.decided_at,
+);
+// Approved extra work clears the date; the customer sees that it is open until staff set a new one.
+const isDateOpen = computed(
+    () => !ticket.value?.due_at && Boolean(ticket.value?.approval_requests?.some((request) => request.status === 'approved')),
+);
 const canSave = computed(
     () =>
         canEdit &&
@@ -55,7 +66,7 @@ const canSave = computed(
         isOnline.value &&
         form.value.subject.trim() !== '' &&
         form.value.mechanic_id !== null &&
-        (isWaitingForParts.value || form.value.due_at !== ''),
+        (isWaitingForParts.value || !ticket.value.due_at || Boolean(form.value.due_at)),
 );
 
 const detailsOf = (someTicket) => ({ ...someTicket, mechanic_id: someTicket.mechanic?.id });
@@ -105,8 +116,8 @@ async function refreshInBackground() {
     if (isDirty.value) {
         isOutdated.value = editableState(latest) !== editableState(ticket.value);
         // Everything outside the form is safe to update.
-        const { items, has_agreed_work, is_diagnosis, agreed_cents, current_cents, notes, approval_requests } = latest;
-        ticket.value = { ...ticket.value, items, has_agreed_work, is_diagnosis, agreed_cents, current_cents, notes, approval_requests };
+        const { items, has_agreed_work, is_diagnosis, agreed_cents, current_cents, notes, approval_requests, status_changes, customer_answer } = latest;
+        ticket.value = { ...ticket.value, items, has_agreed_work, is_diagnosis, agreed_cents, current_cents, notes, approval_requests, status_changes, customer_answer };
     } else {
         showTicket(latest);
     }
@@ -126,7 +137,7 @@ function save() {
                 ...details,
                 subject: details.subject.trim(),
                 description: details.description.trim() || null,
-                ...(isWaitingForParts.value ? {} : { due_at }),
+                ...(isWaitingForParts.value ? {} : { due_at: due_at || null }),
             }),
         );
         isSaved.value = true;
@@ -171,6 +182,14 @@ function onCustomerSaved(customer) {
                 <span class="status-badge" :class="`status-${ticket.status}`">{{ STATUS_LABELS[ticket.status] }}<template v-if="ticket.custom_status"> · {{ ticket.custom_status.label }}</template></span>
                 <span v-if="ticket.is_diagnosis" class="status-badge diagnosis">Diagnose</span>
                 <span v-if="overdue" class="overdue-tag">Überfällig</span>
+                <button
+                    type="button"
+                    class="btn-back btn-history"
+                    :aria-expanded="isHistoryOpen"
+                    @click="isHistoryOpen = !isHistoryOpen"
+                >
+                    Statushistorie {{ isHistoryOpen ? '▴' : '▾' }}
+                </button>
                 <!-- Same tab: the tablet runs in kiosk mode and has no tabs. -->
                 <a class="btn-back btn-slip" :href="`/tickets/${ticket.number}/beleg`">Beleg drucken</a>
                 <button
@@ -184,6 +203,8 @@ function onCustomerSaved(customer) {
                 </button>
             </template>
         </div>
+
+        <StatusHistory v-if="ticket && isHistoryOpen" :changes="ticket.status_changes" />
 
         <div v-if="isOutdated" class="outdated" role="alert">
             <span>Dieses Ticket wurde inzwischen geändert. Neu laden verwirft deine Eingaben.</span>
@@ -240,12 +261,12 @@ function onCustomerSaved(customer) {
                         <div v-if="!isWaitingForParts" class="form-group">
                             <label for="detail-due">Fertig bis</label>
                             <input id="detail-due" v-model="form.due_at" type="datetime-local" :disabled="!canEdit" />
+                            <p v-if="isDateOpen" class="muted">Bitte neu setzen: Der Kunde sieht „Wird noch bekannt gegeben“.</p>
                         </div>
                         <div v-else class="form-group">
                             <span class="label">Fertig bis</span>
                             <p class="muted">
-                                {{ ticket.parts_eta ? `Teile ca. ${formatEta(ticket.parts_eta)}` : formatDue(ticket) }} –
-                                wird gesetzt, wenn die Teile da sind.
+                                {{ formatDue(ticket) }}<template v-if="ticket.parts_eta"> – wird fest gesetzt, wenn die Teile da sind.</template>
                             </p>
                         </div>
                         <div class="form-group">
@@ -263,9 +284,13 @@ function onCustomerSaved(customer) {
                     </div>
 
                     <p class="muted changed-by">
-                        <template v-if="ticket.updated_by">
+                        <template v-if="isAnswerLatest">
+                            Zuletzt bearbeitet von <strong>{{ ticket.customer.name }} (Kunde)</strong> · {{ formatTimestamp(ticket.customer_answer.decided_at) }}
+                        </template>
+                        <template v-else-if="ticket.updated_by">
                             Zuletzt bearbeitet von <strong>{{ ticket.updated_by.name }}</strong> · {{ formatTimestamp(ticket.updated_at) }}
                         </template>
+                        <CustomerAnswerDot v-if="ticket.customer_answer" :status="ticket.customer_answer.status" class="answer-label" />
                         <template v-if="ticket.status_changed_by">
                             <br />Status zuletzt geändert von <strong>{{ ticket.status_changed_by.name }}</strong>
                         </template>
@@ -320,8 +345,11 @@ function onCustomerSaved(customer) {
     cursor: pointer;
 }
 
-.btn-slip {
+.btn-history {
     margin-left: auto;
+}
+
+.btn-slip {
     color: inherit;
     text-decoration: none;
 }
@@ -457,6 +485,11 @@ function onCustomerSaved(customer) {
 
 .changed-by {
     font-size: 16px;
+}
+
+.answer-label {
+    margin-left: 6px;
+    vertical-align: middle;
 }
 
 .view-message {

@@ -5,19 +5,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Kettenblatt – Ihre Reparatur</title>
+    <x-favicon />
     @vite('resources/css/portal.css')
 </head>
 
 <body>
     <header class="site-header">
         <div class="wrap">
-            <div class="brand">
-                <span class="brand-mark" aria-hidden="true"></span>
-                <div>
-                    <div class="brand-name">{{ config('shop.name') }}</div>
-                    <div class="brand-sub">{{ config('shop.subtitle') }}</div>
-                </div>
-            </div>
+            <img class="brand-logo" src="{{ asset('icons/kettenblatt-logo-dark.png') }}" alt="{{ config('shop.name') }}, {{ config('shop.subtitle') }}" width="1200" height="320">
             {{ $header ?? '' }}
         </div>
     </header>

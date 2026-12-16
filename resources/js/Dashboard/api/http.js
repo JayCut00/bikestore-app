@@ -17,9 +17,16 @@ export function isConnectionError(error) {
 
 let handleSessionExpired = () => {};
 
-/** Called when the server says we're no longer logged in (401) or the CSRF token expired (419). */
+/** Called when the server says we're no longer logged in (401), or keeps refusing the CSRF token (419). */
 export function onSessionExpired(callback) {
     handleSessionExpired = callback;
+}
+
+let handleAppVersion = () => {};
+
+/** Called with the frontend version that is live on the server, after every API answer that has one. */
+export function onAppVersion(callback) {
+    handleAppVersion = callback;
 }
 
 function xsrfToken() {
@@ -41,21 +48,35 @@ export async function ensureCsrfCookie() {
     await send('/sanctum/csrf-cookie');
 }
 
-/** Sends a JSON request with the session cookie and CSRF token; returns the response's `data`. */
-export async function request(method, path, body = undefined) {
+function sendJson(method, path, body) {
     const headers = { Accept: 'application/json', 'Content-Type': 'application/json' };
     const token = xsrfToken();
     if (token) {
         headers['X-XSRF-TOKEN'] = token;
     }
 
-    const response = await send(path, {
+    return send(path, {
         method,
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: method === 'GET' ? AbortSignal.timeout(READ_TIMEOUT_MS) : undefined,
     });
+}
+
+/** Sends a JSON request with the session cookie and CSRF token; returns the response's `data`. */
+export async function request(method, path, body = undefined) {
+    let response = await sendJson(method, path, body);
+    if (response.status === 419) {
+        // Refused before anything was done, so it is safe to repeat. "Angemeldet bleiben" may still be valid.
+        await ensureCsrfCookie();
+        response = await sendJson(method, path, body);
+    }
     const payload = await response.json().catch(() => ({}));
+
+    const appVersion = response.headers.get('X-App-Version');
+    if (appVersion) {
+        handleAppVersion(appVersion);
+    }
 
     if (response.status === 401 || response.status === 419) {
         handleSessionExpired();

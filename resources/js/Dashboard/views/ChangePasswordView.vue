@@ -1,6 +1,7 @@
 <script setup>
 import AuthCard from '../components/auth/AuthCard.vue';
 import { changePassword } from '../api/authApi.js';
+import { canUserLogOut } from '../utils/auth.js';
 import { useAction } from '../composables/useAction.js';
 import { useForm } from '../composables/useForm.js';
 import { emptyPasswordChange } from '../utils/forms.js';
@@ -30,7 +31,7 @@ const submit = () => submitting.run(async () => emit('changed', await changePass
             <input id="repeat-password" v-model="form.password_confirmation" type="password" autocomplete="new-password" required />
         </div>
         <template #footer>
-            <button type="button" class="btn-cancel" @click="emit('logout')">Abmelden</button>
+            <button v-if="canUserLogOut(user)" type="button" class="btn-cancel" @click="emit('logout')">Abmelden</button>
         </template>
     </AuthCard>
 </template>

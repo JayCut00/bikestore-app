@@ -44,8 +44,23 @@ class TicketResource extends JsonResource
             'agreed_cents' => $this->whenLoaded('items', fn (): int => $this->agreedCents()),
             'current_cents' => $this->whenLoaded('items', fn (): int => $this->currentCents()),
             'approval_requests' => ApprovalRequestResource::collection($this->whenLoaded('approvalRequests')),
+            'customer_answer' => $this->whenLoaded('latestApprovalRequest', fn (): ?array => $this->customerAnswer()),
             'customer_url' => $this->whenLoaded('approvalRequests', fn (): string => $this->customerUrl()),
+            'status_changes' => TicketStatusChangeResource::collection($this->whenLoaded('statusHistory')),
             'notes' => TicketNoteResource::collection($this->whenLoaded('notes')),
+        ];
+    }
+
+    /**
+     * @return array{status: string, decided_at: ?string}|null
+     */
+    private function customerAnswer(): ?array
+    {
+        $answered = $this->answeredByCustomer();
+
+        return $answered === null ? null : [
+            'status' => $answered->status->value,
+            'decided_at' => $answered->decided_at?->format('Y-m-d\TH:i'),
         ];
     }
 }

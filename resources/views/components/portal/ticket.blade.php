@@ -8,8 +8,13 @@
     </x-slot:header>
 
     <section class="status-head">
-        <span class="status-chip chip-{{ $status->value }}">{{ $status->label() }}</span>
-        <h1 class="headline">{{ $status->customerHeadline() }}</h1>
+        @if ($answerGiven)
+            <span class="status-chip chip-{{ $answerGiven['chip'] }}">{{ $answerGiven['label'] }}</span>
+            <h1 class="headline">{{ $answerGiven['headline'] }}</h1>
+        @else
+            <span class="status-chip chip-{{ $status->value }}">{{ $status->label() }}</span>
+            <h1 class="headline">{{ $status->customerHeadline() }}</h1>
+        @endif
         @if ($subline)
             <p class="subline">{{ $subline }}</p>
         @endif
@@ -29,7 +34,7 @@
             </div>
         </section>
         @if ($due)
-            <div class="info-box info-due">
+            <div @class(['info-box info-due', 'is-open' => $due['isOpen'] ?? false])>
                 <span class="due-label">{{ $due['label'] }}</span>
                 <span class="due-value">{{ $due['value'] }}</span>
             </div>
@@ -37,7 +42,7 @@
     </div>
 
     <x-portal.work :$ticket />
-    <x-portal.timeline :steps="$timeline" />
+    <x-portal.timeline :steps="$timeline" :$answerGiven />
 
     @if ($status === App\TicketStatus::Fertig)
         <x-portal.pickup />

@@ -1,5 +1,6 @@
 <script setup>
 import { useBoard } from '../../composables/useBoard.js';
+import { canUserLogOut } from '../../utils/auth.js';
 
 defineEmits(['new-ticket', 'logout']);
 
@@ -8,10 +9,10 @@ const { user, isOnline, lastSyncLabel, proposalsToReview } = useBoard();
 
 <template>
     <header class="board-header">
-        <div class="brand">
-            <span class="brand-icon"></span>
-            <span>Kettenblatt</span>
-        </div>
+        <picture>
+            <source media="(max-width: 1260px)" :srcset="'/icons/kettenblatt-icon.svg'" width="512" height="512" />
+            <img class="brand-logo" :src="'/icons/kettenblatt-logo-dark.png'" alt="Kettenblatt" width="1200" height="320" />
+        </picture>
         <div class="header-actions">
             <span class="last-sync">Stand {{ lastSyncLabel }}</span>
             <a v-if="user.can.review_extra_work" class="btn-logout" :class="{ 'has-work': proposalsToReview.length }" href="#/pruefen">
@@ -19,7 +20,7 @@ const { user, isOnline, lastSyncLabel, proposalsToReview } = useBoard();
             </a>
             <a v-if="user.can.manage_price_list" class="btn-logout" href="#/einstellungen/preisliste">Preisliste</a>
             <a v-if="user.can.manage_statuses" class="btn-logout" href="#/einstellungen/unterstatus">Unterstatus</a>
-            <button class="btn-logout" :title="`Angemeldet als ${user.name}`" @click="$emit('logout')">
+            <button v-if="canUserLogOut(user)" class="btn-logout" :title="`Angemeldet als ${user.name}`" @click="$emit('logout')">
                 {{ user.name }} · Abmelden
             </button>
             <button v-if="user.can.create_tickets" class="btn-new" :disabled="!isOnline" @click="$emit('new-ticket')">
@@ -33,7 +34,7 @@ const { user, isOnline, lastSyncLabel, proposalsToReview } = useBoard();
 .board-header {
     background-color: var(--petrol);
     color: var(--white);
-    padding: 20px 28px;
+    padding: 10px 28px 10px 16px;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -41,25 +42,20 @@ const { user, isOnline, lastSyncLabel, proposalsToReview } = useBoard();
     border-bottom: 5px solid var(--orange);
 }
 
-.brand {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    font-size: 24px;
-    font-weight: 800;
-    letter-spacing: 0.5px;
+picture {
+    flex-shrink: 0;
 }
 
-.brand-icon {
-    width: 38px;
-    height: 38px;
-    border: 4px dashed var(--orange);
-    border-radius: 50%;
-    flex-shrink: 0;
+.brand-logo {
+    display: block;
+    width: auto;
+    height: 80px;
 }
 
 .header-actions {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     align-items: center;
     gap: 14px;
 }

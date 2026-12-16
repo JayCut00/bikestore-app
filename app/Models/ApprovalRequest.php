@@ -138,6 +138,8 @@ class ApprovalRequest extends Model
             $this->save();
             if ($approved) {
                 $this->ticket->items()->saveMany($this->items->map(TicketItem::fromProposal(...)));
+                // More work: the promised date no longer holds until staff set a new one.
+                $this->ticket->update(['due_at' => null]);
             }
 
             $customer = $this->ticket->customer;

@@ -1,13 +1,13 @@
 <script setup>
 import { computed, ref } from 'vue';
 import FormModal from './FormModal.vue';
-import MechanicSelect from '../board/MechanicSelect.vue';
+import MechanicButtons from '../board/MechanicButtons.vue';
 import { changeTicketStatus } from '../../api/ticketApi.js';
 import { useAction } from '../../composables/useAction.js';
 import { useBoard } from '../../composables/useBoard.js';
 import { useForm } from '../../composables/useForm.js';
 import { emptyStatusChange } from '../../utils/forms.js';
-import { SELECTABLE_STATUSES, STATUS_LABELS, brandOf, formatEta, isoDue, partsEtaFromDays } from '../../utils/ticketUtils.js';
+import { SELECTABLE_STATUSES, STATUS_LABELS, brandOf, formatEta, partsEtaFromDays, readyAfterParts } from '../../utils/ticketUtils.js';
 
 const props = defineProps({
     ticket: { type: Object, required: true },
@@ -40,13 +40,15 @@ const validPartsDays = computed(() => {
     return days >= 1 && days <= 60 ? days : null;
 });
 
+const expectedEta = computed(() => partsEtaFromDays(validPartsDays.value));
+
 const promptNote = computed(() => {
     if (needsNewDue.value) {
         return 'Teile sind da: bitte neues Fertig-bis setzen, damit der Kundenlink wieder ein Datum zeigt.';
     }
 
     return validPartsDays.value
-        ? `Teile kommen voraussichtlich ${formatEta(partsEtaFromDays(validPartsDays.value))}. Fertig-bis wird entfernt und neu gesetzt, sobald die Teile da sind. Der Kunde sieht dieses Datum auf seiner Seite.`
+        ? `Teile kommen voraussichtlich ${formatEta(expectedEta.value)}. Der Kunde sieht „Fertig bis ${formatEta(readyAfterParts(expectedEta.value))}“ (ein Werktag danach). Das feste Fertig-bis setzen Sie, sobald die Teile da sind.`
         : 'Bitte Lieferzeit in Tagen eingeben (1–60).';
 });
 
@@ -65,7 +67,7 @@ function isSelected(status, customStatusId) {
 function selectStatus(status, customStatusId = null) {
     saving.clear();
     Object.assign(form.value, { status, custom_status_id: customStatusId, parts_days: props.ticket.parts_days || 3 });
-    form.value.due_at = needsNewDue.value ? isoDue(2, '09:00') : '';
+    form.value.due_at = needsNewDue.value ? `${readyAfterParts(props.ticket.parts_eta ?? '')}T12:00` : '';
 }
 
 function save() {
@@ -102,8 +104,8 @@ function save() {
         <p class="ticket-summary">{{ ticket.number }} · {{ brandOf(ticket) }} · {{ ticket.customer.short_name }}</p>
 
         <div v-if="isSharedAccount" class="form-group">
-            <label for="in-changed-by">Wer ändert den Status?</label>
-            <MechanicSelect id="in-changed-by" v-model="form.changed_by" />
+            <span id="changed-by-label" class="changed-by-label">Wer ändert den Status?</span>
+            <MechanicButtons v-model="form.changed_by" aria-labelledby="changed-by-label" />
         </div>
 
         <div class="status-options">
@@ -149,6 +151,11 @@ function save() {
 
 <style scoped>
 .ticket-summary {
+    font-size: 24px;
+    font-weight: 700;
+}
+
+.changed-by-label {
     font-size: 24px;
     font-weight: 700;
 }

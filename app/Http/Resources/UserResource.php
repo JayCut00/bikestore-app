@@ -23,6 +23,7 @@ class UserResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
+            'email' => $this->when($request->user()?->is($this->resource), $this->email),
             'role' => $this->role->value,
             'must_change_password' => $this->when($request->user()?->is($this->resource), $this->must_change_password),
             'can' => $this->when($request->user()?->is($this->resource), fn (): array => [

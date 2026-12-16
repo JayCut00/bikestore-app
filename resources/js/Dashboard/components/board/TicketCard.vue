@@ -33,6 +33,10 @@ const dueLabel = computed(() => (now.value, formatDue(props.ticket)));
             </button>
         </div>
 
+        <div v-if="ticket.customer_answer" class="answer-tag" :class="`answer-${ticket.customer_answer.status}`">
+            {{ ticket.customer_answer.status === 'approved' ? 'Freigegeben' : 'ABGELEHNT' }}
+        </div>
+
         <div class="bike-title">
             <span class="color-dot" :style="{ background: ticket.bike.color_hex }" :title="ticket.bike.color"></span>
             <span>{{ brandOf(ticket) }} · <span class="customer">{{ ticket.customer.short_name }}</span></span>
@@ -69,6 +73,7 @@ const dueLabel = computed(() => (now.value, formatDue(props.ticket)));
 }
 
 .card {
+    container-type: inline-size;
     background: var(--white);
     border: 3px solid var(--dark);
     border-radius: 14px;
@@ -104,6 +109,29 @@ const dueLabel = computed(() => (now.value, formatDue(props.ticket)));
     color: var(--petrol);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+}
+
+/* The customer's answer about extra work, large enough to read from 2 m. */
+.answer-tag {
+    padding: 4px;
+    border: 3px solid var(--dark);
+    border-radius: 999px;
+    color: var(--dark);
+    /* Shrinks with narrow columns, so the word always fits. */
+    font-size: min(38px, 14cqi);
+    font-weight: 800;
+    line-height: 1.2;
+    text-align: center;
+    white-space: nowrap;
+}
+
+/* Neither is a status colour. */
+.answer-approved {
+    background: #7be08f;
+}
+
+.answer-declined {
+    background: #ffd600;
 }
 
 .bike-title {

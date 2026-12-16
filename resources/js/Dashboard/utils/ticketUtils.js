@@ -41,6 +41,20 @@ export function partsEtaFromDays(days) {
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+// Days the workshop is open, 0 = Sunday. Keep in step with "workdays" in config/shop.php.
+const WORKDAYS = [2, 3, 4, 5, 6];
+
+/** The first workday after the parts arrive as "YYYY-MM-DD"; late parts count as arriving today. */
+export function readyAfterParts(partsEta) {
+    const today = partsEtaFromDays(0);
+    const date = new Date(`${partsEta > today ? partsEta : today}T00:00`);
+    do {
+        date.setDate(date.getDate() + 1);
+    } while (!WORKDAYS.includes(date.getDay()));
+
+    return toLocalInputValue(date).slice(0, 10);
+}
+
 /** "2026-12-14T15:30" -> "14.12.2026" */
 export function formatDate(isoDateTime) {
     const date = new Date(isoDateTime);
@@ -87,9 +101,12 @@ export function formatDue(ticket) {
         return 'Freigabe ausstehend';
     }
     if (ticket.status === 'teile') {
-        return ticket.parts_eta
-            ? `Teile ca. ${formatEta(ticket.parts_eta)} · Fertig-bis folgt`
-            : 'Wird gesetzt, wenn Teile da sind';
+        if (!ticket.parts_eta) {
+            return 'Wird gesetzt, wenn Teile da sind';
+        }
+        const isLate = ticket.parts_eta < partsEtaFromDays(0);
+
+        return `Teile ca. ${formatEta(ticket.parts_eta)} · ${isLate ? 'Fertig-bis folgt' : `Fertig ca. ${formatEta(readyAfterParts(ticket.parts_eta))}`}`;
     }
     const date = dueDate(ticket);
     if (!date) {

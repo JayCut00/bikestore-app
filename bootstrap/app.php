@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AddAppVersion;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -15,6 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // The Vue app logs in with the session cookie (Sanctum SPA authentication).
         $middleware->statefulApi();
+        $middleware->api(prepend: [AddAppVersion::class]);
         // The login form is part of the Vue app on the home page.
         $middleware->redirectGuestsTo('/');
 

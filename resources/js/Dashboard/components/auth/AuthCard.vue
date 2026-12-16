@@ -16,10 +16,7 @@ defineEmits(['submit']);
 <template>
     <div class="board-app auth-page">
         <form class="auth-card" @submit.prevent="$emit('submit')">
-            <div class="brand">
-                <span class="brand-icon"></span>
-                <h1>Kettenblatt</h1>
-            </div>
+            <h1><img class="brand-logo" :src="'/icons/kettenblatt-logo.png'" alt="Kettenblatt" width="1200" height="320" /></h1>
 
             <slot />
 
@@ -52,22 +49,9 @@ defineEmits(['submit']);
     border-radius: 18px;
 }
 
-.brand {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    color: var(--petrol);
-}
-
-.brand h1 {
-    font-size: 28px;
-    font-weight: 800;
-}
-
-.brand-icon {
-    width: 38px;
-    height: 38px;
-    border: 4px dashed var(--orange);
-    border-radius: 50%;
+.brand-logo {
+    display: block;
+    width: 100%;
+    height: auto;
 }
 </style>

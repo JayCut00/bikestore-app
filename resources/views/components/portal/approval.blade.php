@@ -10,6 +10,9 @@
                 <span class="extra-main">
                     <span class="extra-name">{{ $item->name }}</span>
                     <span class="extra-meta">{{ $item->detail() }}</span>
+                    @if ($item->safety_critical)
+                        <span class="extra-safety">Sicherheitsrelevant</span>
+                    @endif
                 </span>
                 <span class="extra-price">{{ App\Models\ApprovalRequestItem::euro($item->price_cents) }}</span>
             </li>
@@ -23,6 +26,9 @@
     @endif
 
     @if ($isAwaitingAnswer && $answer === null)
+        @if ($safetyWarning)
+            <x-portal.safety-warning :text="$safetyWarning" />
+        @endif
         <div class="confirm-box">
             <a class="btn-approve" href="{{ $ticket->customerUrl() }}?antwort=freigeben#antwort">Freigeben</a>
             <a class="btn-decline" href="{{ $ticket->customerUrl() }}?antwort=ablehnen#antwort">Ablehnen</a>
@@ -37,7 +43,7 @@
             @else
                 <p class="confirm-question">Zusätzliche Arbeit ablehnen?</p>
                 @if ($safetyWarning)
-                    <p class="confirm-warning danger-warning"><strong>{{ $safetyWarning }}</strong></p>
+                    <x-portal.safety-warning :text="$safetyWarning" />
                     <input type="hidden" name="warning_shown" value="1">
                 @endif
                 <p class="confirm-warning">Wir führen nur die bereits vereinbarte Arbeit aus. Sie können uns danach jederzeit anrufen.</p>
@@ -53,7 +59,7 @@
             @else
                 <p class="result-stamp">Abgelehnt am {{ $approvalRequest->decided_at->format('d.m.Y \u\m H:i') }}</p>
                 @if ($safetyWarning)
-                    <p class="result-body danger-warning"><strong>{{ $safetyWarning }}</strong></p>
+                    <x-portal.safety-warning :text="$safetyWarning" />
                 @endif
                 <p class="result-body">Danke für Ihre Rückmeldung. Wir führen nur die bereits vereinbarte Arbeit aus. Sie können uns danach jederzeit anrufen.</p>
             @endif

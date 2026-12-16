@@ -36,7 +36,8 @@ class UpdateTicketRequest extends FormRequest
             'description' => ['nullable', 'string', 'max:2000'],
             'mechanic_id' => ['required', 'integer', Rule::exists('users', 'id')->whereIn('role', Role::assignable())],
             // While waiting for parts there is no promised date; it is set when the parts arrive.
-            'due_at' => $isWaitingForParts ? ['prohibited'] : ['required', 'date'],
+            // After approved extra work the date may stay open, but a date once set cannot be emptied.
+            'due_at' => $isWaitingForParts ? ['prohibited'] : [Rule::requiredIf($this->ticket()->due_at !== null), 'nullable', 'date'],
         ];
     }
 

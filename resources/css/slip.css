@@ -175,7 +175,20 @@ body {
   border-bottom: 1mm solid var(--orange);
 }
 
+.slip-logo {
+  flex-shrink: 0;
+  align-self: center;
+  width: 18mm;
+  height: 18mm;
+  margin: -1mm -3mm -1mm -3mm;
+}
+
+.slip-ticket {
+  margin-left: auto;
+}
+
 .slip-shop {
+  white-space: nowrap;
   font-size: 13pt;
   font-weight: 800;
 }

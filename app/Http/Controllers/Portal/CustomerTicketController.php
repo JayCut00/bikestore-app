@@ -40,13 +40,16 @@ class CustomerTicketController extends Controller
         $isAwaitingAnswer = $approvalRequest?->isAwaitingCustomer() ?? false;
         // Without an open question, "your approval is needed" would only confuse the customer.
         $status = $ticket->status === TicketStatus::Freigabe && ! $isAwaitingAnswer ? TicketStatus::InArbeit : $ticket->status;
+        // Answered before a mechanic started: "Angenommen" again would look as if the answer got lost.
+        $answerGiven = $status === TicketStatus::Angenommen ? $this->answerTo($approvalRequest) : null;
 
         return $this->privatePage(response()->view('components.portal.ticket', [
             'ticket' => $ticket,
             'status' => $status,
-            'subline' => $this->sublineFor($ticket, $status),
+            'answerGiven' => $answerGiven,
+            'subline' => $this->sublineFor($ticket, $answerGiven ? TicketStatus::InArbeit : $status),
             'due' => $this->dueFor($ticket, $status),
-            'timeline' => $ticket->customerTimeline($status),
+            'timeline' => $ticket->customerTimeline($answerGiven ? TicketStatus::Freigabe : $status),
             'approvalRequest' => $approvalRequest,
             'total' => ApprovalRequestItem::euro($approvalRequest?->totalCents() ?? 0),
             'hasParts' => $approvalRequest?->items->contains('type', ApprovalItemType::Part) ?? false,
@@ -76,22 +79,56 @@ class CustomerTicketController extends Controller
     }
 
     /**
+     * What the page shows instead of the status right after the customer answered.
+     *
+     * @return array{chip: string, label: string, headline: string, date: ?Carbon}|null
+     */
+    private function answerTo(?ApprovalRequest $approvalRequest): ?array
+    {
+        return match ($approvalRequest?->status) {
+            ApprovalStatus::Approved => [
+                'chip' => 'freigegeben',
+                'label' => 'Freigegeben',
+                'headline' => 'Danke für Ihre Freigabe',
+                'date' => $approvalRequest->decided_at,
+            ],
+            ApprovalStatus::Declined => [
+                'chip' => 'abgelehnt',
+                'label' => 'Zusatzarbeit abgelehnt',
+                'headline' => 'Danke für Ihre Rückmeldung',
+                'date' => $approvalRequest->decided_at,
+            ],
+            default => null,
+        };
+    }
+
+    /**
      * The date box next to the bike, as in the approved design; null hides it.
      *
-     * @return array{label: string, value: string}|null
+     * @return array{label: string, value: string, isOpen?: bool}|null
      */
     private function dueFor(Ticket $ticket, TicketStatus $status): ?array
     {
         $date = $ticket->due_at ? $this->dayAndTime($ticket->due_at) : null;
         $readySince = $ticket->statusSince();
 
+        // Approved extra work clears the promised date until staff set a new one.
+        if (
+            ! $date && in_array($status, [TicketStatus::Angenommen, TicketStatus::InArbeit], true)
+            && $ticket->items->whereNotNull('approval_request_id')->isNotEmpty()
+        ) {
+            return ['label' => 'Fertig bis', 'value' => 'Wird noch bekannt gegeben', 'isOpen' => true];
+        }
+
         return match ($status) {
             TicketStatus::Angenommen => $date ? ['label' => 'Geplant für', 'value' => $date] : null,
             TicketStatus::InArbeit => $date ? ['label' => 'Fertig bis', 'value' => $date] : null,
-            TicketStatus::Freigabe => ['label' => 'Geplant für', 'value' => '2 Werktage nach Freigabe'],
-            TicketStatus::Teile => $ticket->parts_eta
-                ? ['label' => 'Teile erwartet', 'value' => $ticket->parts_eta->isBefore(today()) ? 'verspätet' : $ticket->parts_eta->format('d.m.')]
-                : null,
+            TicketStatus::Freigabe => ['label' => 'Geplant für', 'value' => 'Wird nach Ihrer Freigabe bekannt gegeben.'],
+            TicketStatus::Teile => match (true) {
+                $ticket->parts_eta === null => null,
+                $ticket->readyAfterParts() === null => ['label' => 'Teile erwartet', 'value' => 'verspätet'],
+                default => ['label' => 'Fertig bis', 'value' => $ticket->readyAfterParts()->format('d.m.')],
+            },
             TicketStatus::Fertig => $readySince ? ['label' => 'Fertig seit', 'value' => $this->dayAndTime($readySince)] : null,
             default => null,
         };
@@ -99,6 +136,10 @@ class CustomerTicketController extends Controller
 
     private function sublineFor(Ticket $ticket, TicketStatus $status): ?string
     {
+        if ($status === TicketStatus::Teile && $ticket->readyAfterParts()) {
+            return "Die Lieferung erwarten wir am {$ticket->parts_eta->format('d.m.')} {$status->customerSubline()}";
+        }
+
         return $status === TicketStatus::Abgeholt && $ticket->closed_at
             ? "Ihr Fahrrad wurde am {$ticket->closed_at->format('d.m.Y')} um {$ticket->closed_at->format('H:i')} abgeholt."
             : $status->customerSubline();

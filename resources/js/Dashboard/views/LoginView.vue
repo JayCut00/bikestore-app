@@ -17,7 +17,7 @@ const submit = () => submitting.run(async () => emit('logged-in', await login(fo
     <AuthCard :submitting="submitting" submit-label="Anmelden" busy-label="Anmelden…" @submit="submit">
         <div class="form-group">
             <label for="login-email">E-Mail</label>
-            <input id="login-email" v-model="form.email" type="email" autocomplete="username" required />
+            <input id="login-email" v-model="form.email" type="email" autocomplete="username" required/>
         </div>
         <div class="form-group">
             <label for="login-password">Passwort</label>

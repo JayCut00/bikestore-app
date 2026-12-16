@@ -84,15 +84,24 @@ class CustomerPageTest extends TestCase
         $this->assertSame($before, $this->timeline($ticket));
     }
 
-    public function test_parts_page_shows_the_expected_delivery_date(): void
+    public function test_parts_page_shows_ready_one_workday_after_delivery(): void
     {
         $ticket = $this->ticket(TicketStatus::InArbeit);
         $this->move($ticket, 'teile', ['parts_days' => 3]);
 
-        $this->get($ticket->customerUrl())->assertSee(['Wir melden uns, sobald Ihr Fahrrad fertig ist.', 'Teile erwartet', '18.12.']);
+        $this->get($ticket->customerUrl())->assertSee(['Wir melden uns, sobald Ihr Fahrrad fertig ist.', 'Die Lieferung erwarten wir am 18.12.', 'Fertig bis', '19.12.']);
 
         $this->travelTo('2026-12-19 10:00');
-        $this->get($ticket->customerUrl())->assertSee('verspätet')->assertDontSee('18.12.');
+        $this->get($ticket->customerUrl())->assertSee('verspätet')->assertDontSee('18.12.')->assertDontSee('Fertig bis');
+    }
+
+    public function test_ready_date_after_parts_skips_the_days_the_shop_is_closed(): void
+    {
+        $ticket = $this->ticket(TicketStatus::InArbeit);
+        // Tuesday + 4 days = Saturday; Sunday and Monday the shop is closed.
+        $this->move($ticket, 'teile', ['parts_days' => 4]);
+
+        $this->get($ticket->customerUrl())->assertSeeTextInOrder(['Fertig bis', '22.12.']);
     }
 
     public function test_pickup_details_appear_when_the_bike_is_ready(): void

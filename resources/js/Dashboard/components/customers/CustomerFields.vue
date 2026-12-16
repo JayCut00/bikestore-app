@@ -31,7 +31,7 @@ defineProps({
     <p class="field-hint">E-Mail oder Telefon angeben. Mit E-Mail bekommt der Kunde Nachrichten per E-Mail.</p>
     <label class="sms-choice">
         <input v-model="customer.sms_opt_in" type="checkbox" />
-        <span>Kunde möchte SMS bekommen<small>Nur bei Zusatzarbeiten, wenn das Fahrrad fertig ist und wenn Teile länger dauern. Handynummer nötig.</small></span>
+        <span>Kunde möchte SMS bekommen<small>Nur wenn ein Auftrag angelegt wird, bei Zusatzarbeiten, wenn das Fahrrad fertig ist und wenn Teile länger dauern. Handynummer nötig.</small></span>
     </label>
 </template>
 

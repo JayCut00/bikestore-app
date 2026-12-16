@@ -115,6 +115,35 @@ class SmsTest extends TestCase
         $this->putJson(route('api.v1.customers.update', $id), $customer)->assertJsonValidationErrors('phone');
     }
 
+    private function createTicket(Customer $customer): Ticket
+    {
+        $id = $this->postJson(route('api.v1.tickets.store'), [
+            'customer_id' => $customer->id,
+            'bike_id' => Bike::factory()->for($customer)->create()->id,
+            'subject' => 'Bremsen quietschen',
+            'mechanic_id' => $this->owner->id,
+            'due_at' => '2026-12-16T09:00',
+        ])->assertSuccessful()->json('data.id');
+
+        return Ticket::findOrFail($id);
+    }
+
+    public function test_new_ticket_is_announced_with_the_personal_link(): void
+    {
+        $ticket = $this->createTicket(Customer::factory()->wantsSms()->create());
+
+        $message = $this->sentMessage();
+        $this->assertStringContainsString($ticket->number, $message);
+        $this->assertStringContainsString($ticket->customerUrl(), $message);
+    }
+
+    public function test_new_ticket_is_not_announced_without_opt_in(): void
+    {
+        $this->createTicket(Customer::factory()->create(['phone' => '0171 5551234']));
+
+        $this->assertSame([], $this->outbox->files());
+    }
+
     public function test_extra_work_request_is_sent_with_the_personal_link(): void
     {
         $ticket = $this->ticket();

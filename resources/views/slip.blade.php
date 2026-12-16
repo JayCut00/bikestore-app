@@ -6,6 +6,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Auftragsbeleg {{ $number }}</title>
+    <x-favicon />
     @vite('resources/css/slip.css')
 </head>
 
@@ -40,6 +41,7 @@
 
         <section class="half customer-half">
             <header class="slip-head">
+                <img class="slip-logo" src="{{ asset('icons/kettenblatt-icon.svg') }}" alt="">
                 <div>
                     <p class="slip-shop">{{ config('shop.display_name') }}</p>
                     <p>{{ config('shop.street') }}, {{ config('shop.postal_code') }} {{ config('shop.city') }}</p>
